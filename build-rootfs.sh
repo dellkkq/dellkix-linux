@@ -400,10 +400,10 @@ echo "==> Criando configuração básica..."
 
 cat >"$ROOTFS/etc/os-release" <<'EOF'
 NAME="Dellkix GNU/Linux"
-VERSION="0.1 prototype"
+VERSION="0.2 larper"
 ID=dellkix
-VERSION_ID=0.1
-PRETTY_NAME="Dellkix 0.1 (prototype)"
+VERSION_ID=0.2
+PRETTY_NAME="Dellkix 0.2 (larper)"
 EOF
 
 cat >"$ROOTFS/etc/hostname" <<'EOF'
@@ -442,7 +442,7 @@ cat >"$ROOTFS/init" <<'EOF'
 # Dellkix - PID 1
 # ============================================================
 
-echo Dellkix > /proc/sys/kernel/hostname
+echo dellkix > /proc/sys/kernel/hostname
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin
 
 mount -t devtmpfs devtmpfs /dev 2>/dev/null
@@ -456,7 +456,7 @@ clear 2>/dev/null
 
 echo
 echo "======================================"
-echo "            Dellkix 0.1"
+echo "            Dellkix 0.2"
 echo "======================================"
 echo
 echo "Kernel : $(uname -r)"
