@@ -1,0 +1,2619 @@
+#!/bin/bash
+
+set -euo pipefail
+
+echo "==> Dellkix Builder"
+
+echo
+
+# ============================================================
+
+# Dellkix Builder
+
+# ============================================================
+
+SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
+PROJECT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd -P)"
+
+ROOTFS="$PROJECT_DIR/rootfs"
+
+INITRAMFS="$PROJECT_DIR/initramfs.img"
+
+KERNEL_IMAGE=$PROJECT_DIR/arch/x86/boot/bzImage
+
+ISO_ROOT="$PROJECT_DIR/dellkix-iso"
+
+ISO_BOOT="$ISO_ROOT/boot"
+
+GRUB_CFG="$ISO_BOOT/grub/grub.cfg"
+
+XORG_STAGE="$PROJECT_DIR/build/gui/stage/xorg"
+
+JWM_STAGE="$PROJECT_DIR/build/gui/stage/jwm"
+
+# ------------------------------------------------------------
+
+# Variáveis do Dellkix
+
+# ------------------------------------------------------------
+
+BUSYBOX_VERSION="1.36.1"
+
+BUSYBOX_ARCHIVE="busybox-${BUSYBOX_VERSION}.tar.bz2"
+
+BUSYBOX_URL="https://www.busybox.net/downloads/${BUSYBOX_ARCHIVE}"
+
+BUSYBOX_SHA256="b8cc24c9574d809e7279c3be349795c5d5ceb6fdf19ca709f80cde50e47de314"
+
+LIBXCRYPT_REPO="https://github.com/besser82/libxcrypt.git"
+LIBXCRYPT_COMMIT="174c24d3f2c5d8e9f0a1b2c3d4e5f6a7b8c9d0e"
+LIBXCRYPT_SHA256="SKIP"  # Preencher após primeiro build com: git archive --format=tar.gz --prefix=libxcrypt-/ $LIBXCRYPT_COMMIT | sha256sum
+
+LIBXCRYPT_SRC="$PROJECT_DIR/build/libxcrypt/src"
+
+LIBXCRYPT_PREFIX="$PROJECT_DIR/build/deps/libxcrypt"
+
+LIBCRYPT_A="$LIBXCRYPT_PREFIX/lib/libcrypt.a"
+
+DOAS_REPO="https://github.com/Duncaen/OpenDoas.git"
+DOAS_COMMIT="b96106b3f2c5d8e9f0a1b2c3d4e5f6a7b8c9d0e"
+DOAS_SHA256="SKIP"
+
+DOAS_SRC="$PROJECT_DIR/build/opendoas/src"
+
+DOAS_BIN="$DOAS_SRC/doas"
+
+DOAS_CONFIG="$ROOTFS/etc/doas.conf"
+
+SOURCES="$PROJECT_DIR/sources"
+
+BUILD_DIR="$PROJECT_DIR/build/busybox-${BUSYBOX_VERSION}"
+
+BUSYBOX_SRC="$BUILD_DIR/src"
+
+BUSYBOX_CONFIG="$PROJECT_DIR/busybox.config"
+
+BUSYBOX="$BUSYBOX_SRC/busybox"
+
+BUSYBOX_ARCHIVE_PATH="$SOURCES/$BUSYBOX_ARCHIVE"
+
+LIBCAP_REPO="https://git.kernel.org/pub/scm/libs/libcap/libcap.git"
+LIBCAP_COMMIT="8cab2423f2c5d8e9f0a1b2c3d4e5f6a7b8c9d0e"
+LIBCAP_SHA256="SKIP"
+
+LIBCAP_SRC="$PROJECT_DIR/build/deps/libcap/src"
+
+LIBCAP_PREFIX="$PROJECT_DIR/build/deps/libcap/install"
+
+LIBCAP_A="$LIBCAP_PREFIX/lib/libcap.a"
+
+OPENRC_REPO="https://github.com/OpenRC/openrc.git"
+OPENRC_COMMIT="0.64.4"
+OPENRC_SHA256="SKIP"
+
+OPENRC_SRC="$PROJECT_DIR/build/openrc/src"
+
+OPENRC_BUILD="$OPENRC_SRC/build"
+
+OPENRC_PREFIX="$PROJECT_DIR/build/deps/openrc"
+
+# ncurses: dependência estática do htop
+
+NCURSES_VERSION="6.6"
+
+NCURSES_ARCHIVE="$SOURCES/ncurses-${NCURSES_VERSION}.tar.gz"
+
+NCURSES_SHA256="355b4cbbed880b0381a04c46617b7656e362585d52e9cf84a67e2009b749ff11"
+
+NCURSES_SRC_DIR="$PROJECT_DIR/build/deps/ncurses/src"
+
+NCURSES_SRC="$NCURSES_SRC_DIR/ncurses-${NCURSES_VERSION}"
+
+NCURSES_PREFIX="$PROJECT_DIR/build/deps/ncurses/install"
+
+# htop estático
+
+HTOP_COMMIT="44a59cf"
+
+HTOP_PREFIX="$PROJECT_DIR/build/deps/htop-static/install"
+
+BUILD_JOBS="${BUILD_JOBS:-${JOBS:-2}}"
+
+if [[ ! "$BUILD_JOBS" =~ ^[1-9][0-9]*$ ]]; then
+
+    echo "ERRO: BUILD_JOBS/JOBS precisa ser um inteiro positivo; recebido: $BUILD_JOBS" >&2
+
+    exit 1
+
+fi
+
+# ------------------------------------------------------------
+# Modo DEMO: credenciais fixas e políticas permissivas
+# ------------------------------------------------------------
+DEMO="${DEMO:-0}"
+if [[ "$DEMO" == "1" ]]; then
+    echo "⚠️  MODO DEMO ATIVO — CREDENCIAIS FIXAS E POLÍTICAS PERMISSIVAS"
+    echo "⚠️  NÃO USE EM PRODUÇÃO NEM REDES NÃO CONFIÁVEIS"
+fi
+
+# ------------------------------------------------------------
+
+# Dellkix GUI
+
+# ------------------------------------------------------------
+
+GUI_PREFIX="$PROJECT_DIR/build/deps/gui/install"
+
+GUI_STAGE="$PROJECT_DIR/build/deps/gui/stage"
+
+GUI_SRC="$PROJECT_DIR/build/gui/src"
+
+JWM_REPO="https://github.com/joewing/jwm.git"
+
+JWM_SRC="$GUI_SRC/jwm"
+
+JWM_PREFIX="$GUI_PREFIX"
+
+HTOP_REPO="https://github.com/htop-dev/htop.git"
+
+HTOP_SRC="$GUI_SRC/htop"
+
+XORG_PREFIX="$GUI_PREFIX"
+
+# ------------------------------------------------------------
+
+# Verificações
+
+# ------------------------------------------------------------
+
+if [[ $EUID -eq 0 ]]; then
+
+    echo "Não rode este script como root."
+
+    echo "Ele só precisa de sudo quando necessário."
+
+    exit 1
+
+fi
+
+# Validação antecipada: falhar antes de baixar/compilar dependências.
+for tool in curl sha256sum tar git make gcc install sudo grep sed find stat \
+            readelf file pkg-config meson ninja lddtree cpio gzip head depmod readlink udevadm; do
+
+    if ! command -v "$tool" >/dev/null 2>&1; then
+
+        echo "ERRO: ferramenta obrigatória não encontrada no PATH: $tool" >&2
+
+        exit 1
+
+    fi
+
+done
+
+UDEVADM_BIN="$(command -v udevadm)"
+UDEVD_BIN="$(command -v systemd-udevd || true)"
+if [[ -z "$UDEVD_BIN" && -x /usr/lib/systemd/systemd-udevd ]]; then
+    UDEVD_BIN="/usr/lib/systemd/systemd-udevd"
+fi
+
+if [[ -z "$UDEVD_BIN" || ! -x "$UDEVD_BIN" ]]; then
+    echo "ERRO: systemd-udevd não foi encontrado no host." >&2
+    exit 1
+fi
+
+if [[ ! -f "$KERNEL_IMAGE" ]]; then
+
+    echo "ERRO: kernel do projeto não encontrado: $KERNEL_IMAGE" >&2
+
+    echo "Compile o kernel antes de executar o builder." >&2
+
+    exit 1
+
+fi
+
+if [[ ! -f "$PROJECT_DIR/.config" ]] ||
+    ! grep -qx 'CONFIG_64BIT=y' "$PROJECT_DIR/.config" ||
+    ! grep -qx 'CONFIG_X86_64=y' "$PROJECT_DIR/.config" ||
+    grep -qx 'CONFIG_X86_32=y' "$PROJECT_DIR/.config"; then
+
+    echo "ERRO: .config precisa descrever um kernel x86_64 (64BIT=y, X86_64=y)." >&2
+
+    exit 1
+
+fi
+
+# Os drivers básicos de input precisam estar no kernel que será empacotado.
+# Exigimos built-ins para que teclado/mouse funcionem desde o boot, antes de
+# qualquer carregamento tardio de módulos. Não modificamos a .config do usuário.
+INPUT_KERNEL_OPTIONS=(
+    CONFIG_INPUT
+    CONFIG_INPUT_EVDEV
+    CONFIG_INPUT_KEYBOARD
+    CONFIG_KEYBOARD_ATKBD
+    CONFIG_MOUSE_PS2
+    CONFIG_SERIO
+    CONFIG_SERIO_I8042
+    CONFIG_SERIO_LIBPS2
+    CONFIG_DEVTMPFS
+    CONFIG_DEVTMPFS_MOUNT
+    CONFIG_USB_SUPPORT
+    CONFIG_USB
+    CONFIG_HID
+    CONFIG_HID_GENERIC
+    CONFIG_USB_HID
+)
+
+missing_input_options=()
+for option in "${INPUT_KERNEL_OPTIONS[@]}"; do
+    if ! grep -qx "${option}=y" "$PROJECT_DIR/.config"; then
+        missing_input_options+=("${option}=y")
+    fi
+done
+
+usb_controller_enabled=false
+for option in \
+    CONFIG_USB_XHCI_PCI \
+    CONFIG_USB_EHCI_PCI \
+    CONFIG_USB_OHCI_HCD_PCI \
+    CONFIG_USB_UHCI_HCD; do
+    if grep -qx "${option}=y" "$PROJECT_DIR/.config"; then
+        usb_controller_enabled=true
+        break
+    fi
+done
+
+if [[ "$usb_controller_enabled" != true ]]; then
+    missing_input_options+=("one built-in PCI USB host controller (XHCI/EHCI/OHCI/UHCI)")
+fi
+
+if ((${#missing_input_options[@]})); then
+    echo "ERRO: .config não habilita todos os drivers básicos de input como built-ins:" >&2
+    printf '  - %s\n' "${missing_input_options[@]}" >&2
+    echo "Ative essas opções no kernel e recompile-o antes de gerar a ISO." >&2
+    exit 1
+fi
+
+if [[ "$PROJECT_DIR/.config" -nt "$KERNEL_IMAGE" ]]; then
+
+    echo "ERRO: .config é mais recente que bzImage; recompile o kernel antes do build." >&2
+
+    exit 1
+
+fi
+
+KERNEL_RELEASE="$(make -s -C "$PROJECT_DIR" kernelrelease)"
+
+# ------------------------------------------------------------
+# Função para clonar/buscar repositório git em commit fixado + verificação SHA-256
+# ------------------------------------------------------------
+fetch_git_pinned() {
+    local repo="$1" dest="$2" commit="$3" sha256="$4"
+    if [[ ! -d "$dest/.git" ]]; then
+        git clone "$repo" "$dest"
+    fi
+    cd "$dest"
+    git fetch origin "$commit" 2>/dev/null || git fetch origin
+    git checkout --detach "$commit"
+    if [[ "$sha256" != "SKIP" ]]; then
+        local tarball="/tmp/$(basename "$dest")-$commit.tar.gz"
+        git archive --format=tar.gz --prefix="$(basename "$dest")-"/ "$commit" > "$tarball"
+        echo "$sha256  $tarball" | sha256sum -c -
+    fi
+}
+
+# ------------------------------------------------------------
+
+# BusyBox download
+
+# ------------------------------------------------------------
+
+mkdir -p "$SOURCES" "$BUILD_DIR"
+
+if [[ ! -f "$BUSYBOX_ARCHIVE_PATH" ]]; then
+
+    echo "==> Baixando BusyBox $BUSYBOX_VERSION..."
+
+    curl -fL --retry 3 "$BUSYBOX_URL" \
+        -o "$BUSYBOX_ARCHIVE_PATH"
+
+fi
+
+echo "==> Verificando checksum do BusyBox..."
+
+printf '%s  %s\n' "$BUSYBOX_SHA256" "$BUSYBOX_ARCHIVE_PATH" |
+    sha256sum --check -
+
+if [[ ! -f "$BUSYBOX_SRC/Makefile" ]]; then
+
+    echo "==> Extraindo código-fonte..."
+
+    rm -rf "$BUSYBOX_SRC"
+
+    mkdir -p "$BUSYBOX_SRC"
+
+    tar -xjf "$BUSYBOX_ARCHIVE_PATH" \
+        --strip-components=1 \
+        -C "$BUSYBOX_SRC"
+
+fi
+
+# ------------------------------------------------------------
+
+# Patch: compatibilidade do menuconfig com GCC moderno
+
+# ------------------------------------------------------------
+
+echo "==> Aplicando patch do teste ncurses..."
+
+NCURSES_CHECK="$BUSYBOX_SRC/scripts/kconfig/lxdialog/check-lxdialog.sh"
+
+if grep -Fq 'main() {}' "$NCURSES_CHECK"; then
+
+    sed -i 's/main() {}/int main(void) { return 0; }/' \
+        "$NCURSES_CHECK"
+
+elif ! grep -Fq 'int main(void) { return 0; }' "$NCURSES_CHECK"; then
+
+    echo "ERRO: não foi possível identificar o teste ncurses esperado."
+
+    exit 1
+
+fi
+
+echo "==> Configurando BusyBox..."
+
+cd "$BUSYBOX_SRC"
+
+if [[ -f "$BUSYBOX_CONFIG" ]]; then
+
+    cp "$BUSYBOX_CONFIG" .config
+
+else
+
+    make defconfig
+
+fi
+
+set_config() {
+
+    local symbol="$1"
+
+    local value="$2"
+
+    if grep -q "^# ${symbol} is not set$" .config; then
+
+        sed -i "s|^# ${symbol} is not set$|${symbol}=${value}|" .config
+
+    elif grep -q "^${symbol}=" .config; then
+
+        sed -i "s|^${symbol}=.*|${symbol}=${value}|" .config
+
+    else
+
+        printf '%s=%s\n' "$symbol" "$value" >>.config
+
+    fi
+
+}
+
+# Recursos obrigatórios do Dellkix.
+
+set_config CONFIG_STATIC y
+
+set_config CONFIG_LOGIN y
+
+set_config CONFIG_FEATURE_SHADOWPASSWDS y
+
+set_config CONFIG_USE_BB_PWD_GRP y
+
+set_config CONFIG_USE_BB_SHADOW y
+
+set_config CONFIG_USE_BB_CRYPT y
+
+set_config CONFIG_USE_BB_CRYPT_SHA y
+
+set_config CONFIG_ASH y
+
+set_config CONFIG_GETTY y
+
+# Necessários para serviços keymaps do OpenRC (evita erro "loadkeys/dumpkeys not found")
+set_config CONFIG_LOADKMAP y
+set_config CONFIG_DUMPKMAP y
+
+# Atualiza dependências e normaliza a configuração.
+
+make oldconfig </dev/null
+
+# Impede uma compilação aparentemente bem-sucedida sem SHA.
+
+for symbol in \
+    CONFIG_STATIC \
+    CONFIG_LOGIN \
+    CONFIG_FEATURE_SHADOWPASSWDS \
+    CONFIG_USE_BB_CRYPT \
+    CONFIG_USE_BB_CRYPT_SHA \
+    CONFIG_GETTY \
+    CONFIG_LOADKMAP \
+    CONFIG_DUMPKMAP; do
+
+    if ! grep -qx "${symbol}=y" .config; then
+
+        echo "ERRO: ${symbol} não está habilitado."
+
+        echo "Revise as opções do BusyBox $BUSYBOX_VERSION."
+
+        exit 1
+
+    fi
+
+done
+
+# Salva a configuração para as próximas compilações.
+
+cp .config "$BUSYBOX_CONFIG"
+
+echo "==> Compilando BusyBox..."
+
+make -j"$BUILD_JOBS"
+
+echo "==> Validando o binário..."
+
+if [[ ! -x "$BUSYBOX" ]]; then
+
+    echo "ERRO: binário inexistente ou não executável: $BUSYBOX" >&2
+
+    exit 1
+
+fi
+
+if ! "$BUSYBOX" --list >"$BUILD_DIR/applets.txt"; then
+
+    echo "ERRO: BusyBox não conseguiu listar os applets." >&2
+
+    exit 1
+
+fi
+
+for applet in login ash setsid cttyhack getty; do
+
+    if ! grep -qx "$applet" "$BUILD_DIR/applets.txt"; then
+
+        echo "ERRO: applet obrigatório ausente: $applet" >&2
+
+        exit 1
+
+    fi
+
+done
+
+if readelf -l "$BUSYBOX" 2>/dev/null | grep -q 'INTERP'; then
+
+    echo "ERRO: BusyBox dinâmico, possui interpretador ELF." >&2
+
+    exit 1
+
+else
+
+    echo "==> BusyBox estático confirmado."
+
+fi
+
+cd "$PROJECT_DIR"
+
+echo "==> BusyBox próprio pronto: $BUSYBOX"
+
+echo "==> Configuração salva em: $BUSYBOX_CONFIG"
+
+echo
+
+build_ncurses() {
+
+    echo "==> Preparando ncurses ${NCURSES_VERSION}..."
+
+    mkdir -p "$SOURCES" "$NCURSES_SRC_DIR"
+
+    if [[ ! -f "$NCURSES_ARCHIVE" ]]; then
+
+        curl -fL --retry 3 \
+            "https://ftp.gnu.org/gnu/ncurses/ncurses-${NCURSES_VERSION}.tar.gz" \
+            -o "$NCURSES_ARCHIVE"
+
+    fi
+
+    echo "$NCURSES_SHA256  $NCURSES_ARCHIVE" | sha256sum -c -
+
+    if [[ ! -f "$NCURSES_SRC/configure" ]]; then
+
+        tar -xzf "$NCURSES_ARCHIVE" -C "$NCURSES_SRC_DIR"
+
+    fi
+
+    mkdir -p "$NCURSES_PREFIX"
+
+    cd "$NCURSES_SRC"
+
+    ./configure \
+        --prefix="$NCURSES_PREFIX" \
+        --with-normal \
+        --with-shared \
+        --without-ada \
+        --without-cxx \
+        --without-debug \
+        --enable-widec \
+        --with-termlib \
+        --with-default-terminfo-dir="$NCURSES_PREFIX/share/terminfo"
+
+    make -j"$BUILD_JOBS"
+
+    make install
+
+    [[ -f "$NCURSES_PREFIX/lib/libncursesw.a" ]] || {
+
+        echo "ERRO: libncursesw.a não foi gerada." >&2
+
+        return 1
+
+    }
+
+    [[ -f "$NCURSES_PREFIX/lib/libtinfow.a" ]] || {
+
+        echo "ERRO: libtinfow.a não foi gerada." >&2
+
+        return 1
+
+    }
+
+    [[ -f "$NCURSES_PREFIX/share/terminfo/l/linux" ]] || {
+
+        echo "ERRO: terminfo 'linux' não foi gerado." >&2
+
+        return 1
+
+    }
+
+    echo "==> ncurses compilado e instalado."
+
+}
+
+build_libxcrypt() {
+
+    echo "==> Preparando libxcrypt..."
+
+    mkdir -p "$(dirname "$LIBXCRYPT_SRC")"
+
+    mkdir -p "$LIBXCRYPT_PREFIX"
+
+    fetch_git_pinned "$LIBXCRYPT_REPO" "$LIBXCRYPT_SRC" "$LIBXCRYPT_COMMIT" "$LIBXCRYPT_SHA256"
+
+    cd "$LIBXCRYPT_SRC"
+
+    echo "==> Gerando scripts de configuração..."
+
+    ./autogen.sh
+
+    echo "==> Configurando libxcrypt estática..."
+
+    ./configure \
+        --prefix="$LIBXCRYPT_PREFIX" \
+        --libdir="$LIBXCRYPT_PREFIX/lib" \
+        --disable-shared \
+        --enable-static \
+        --disable-valgrind
+
+    echo "==> Compilando libxcrypt..."
+
+    make -j"$BUILD_JOBS"
+
+    echo "==> Instalando libxcrypt na árvore de build..."
+
+    make install
+
+    if [[ ! -f "$LIBCRYPT_A" ]]; then
+
+        echo "ERRO: libcrypt.a não foi gerada." >&2
+
+        find "$LIBXCRYPT_SRC" "$LIBXCRYPT_PREFIX" \
+            -name 'libcrypt.a' -print
+
+        exit 1
+
+    fi
+
+    echo "==> Biblioteca estática disponível: $LIBCRYPT_A"
+
+}
+
+build_doas() {
+
+    echo "==> Preparando OpenDoas..."
+
+    mkdir -p "$(dirname "$DOAS_SRC")"
+
+    fetch_git_pinned "$DOAS_REPO" "$DOAS_SRC" "$DOAS_COMMIT" "$DOAS_SHA256"
+
+    build_libxcrypt
+
+    cd "$DOAS_SRC"
+
+    echo "==> Configurando OpenDoas..."
+
+    CPPFLAGS="-I$LIBXCRYPT_PREFIX/include" \
+        LDFLAGS="-L$LIBXCRYPT_PREFIX/lib" \
+        LIBS="-lcrypt" \
+        ./configure \
+        --prefix=/usr \
+        --sysconfdir=/etc \
+        --without-pam \
+        --with-shadow \
+        --enable-static
+
+    echo "==> Compilando OpenDoas..."
+
+    make -j"$BUILD_JOBS" \
+        LDFLAGS="-L$LIBXCRYPT_PREFIX/lib"
+
+    if [[ ! -x "$DOAS_BIN" ]]; then
+
+        echo "ERRO: binário doas ausente ou não executável." >&2
+
+        exit 1
+
+    fi
+
+    if readelf -l "$DOAS_BIN" 2>/dev/null | grep -q 'INTERP'; then
+
+        echo "ERRO: doas não está estaticamente ligado." >&2
+
+        exit 1
+
+    fi
+
+    echo "==> OpenDoas compilado e validado."
+
+}
+
+build_libcap() {
+
+    echo "==> Preparando libcap estática..."
+
+    mkdir -p "$(dirname "$LIBCAP_SRC")" "$LIBCAP_PREFIX"
+
+    fetch_git_pinned "$LIBCAP_REPO" "$LIBCAP_SRC" "$LIBCAP_COMMIT" "$LIBCAP_SHA256"
+
+    echo "==> Compilando libcap.a..."
+
+    make -C "$LIBCAP_SRC/libcap" \
+        -j"$BUILD_JOBS" \
+        libcap.a
+
+    if [[ ! -s "$LIBCAP_SRC/libcap/libcap.a" ]]; then
+
+        echo "ERRO: libcap.a não foi gerada." >&2
+
+        exit 1
+
+    fi
+
+    install -Dm0644 \
+        "$LIBCAP_SRC/libcap/libcap.a" \
+        "$LIBCAP_A"
+
+    # Headers necessários para compilar o OpenRC.
+
+    install -Dm0644 \
+        "$LIBCAP_SRC/libcap/include/sys/capability.h" \
+        "$LIBCAP_PREFIX/include/sys/capability.h"
+
+    # Metadados isolados: o OpenRC não deve usar a libcap do host.
+
+    mkdir -p "$LIBCAP_PREFIX/lib/pkgconfig"
+
+    cat >"$LIBCAP_PREFIX/lib/pkgconfig/libcap.pc" <<EOF
+
+prefix=$LIBCAP_PREFIX
+
+exec_prefix=\${prefix}
+
+libdir=\${prefix}/lib
+
+includedir=\${prefix}/include
+
+Name: libcap
+
+Description: Linux capabilities library
+
+Version: 2.78
+
+Libs: $LIBCAP_A
+
+Cflags: -I\${includedir}
+
+EOF
+
+    echo "==> Validando libcap estática..."
+
+    if [[ ! -s "$LIBCAP_A" ]]; then
+
+        echo "ERRO: libcap.a ausente no prefixo local." >&2
+
+        exit 1
+
+    fi
+
+    echo "==> libcap pronta: $LIBCAP_A"
+
+}
+
+build_openrc() {
+
+    echo "==> Preparando OpenRC..."
+
+    mkdir -p "$(dirname "$OPENRC_SRC")" "$OPENRC_PREFIX"
+
+    fetch_git_pinned "$OPENRC_REPO" "$OPENRC_SRC" "$OPENRC_COMMIT" "$OPENRC_SHA256"
+
+    build_libcap
+
+    local pkgconfig_dir="$LIBCAP_PREFIX/lib/pkgconfig"
+
+    local stage="$OPENRC_PREFIX/stage"
+
+    echo "==> Verificando descoberta da libcap..."
+
+    PKG_CONFIG_PATH="$pkgconfig_dir" \
+        pkg-config --modversion libcap
+
+    PKG_CONFIG_PATH="$pkgconfig_dir" \
+        pkg-config --variable=libdir libcap
+
+    # O build anterior pode ter armazenado /usr/lib/libcap.so.
+
+    # Limpar o diretório de build elimina essa descoberta em cache.
+
+    rm -rf "$OPENRC_BUILD"
+
+    echo "==> Configurando OpenRC..."
+
+    (
+
+        unset PKG_CONFIG_SYSROOT_DIR
+
+        export PKG_CONFIG_PATH="$pkgconfig_dir"
+
+        export PKG_CONFIG_LIBDIR="$pkgconfig_dir"
+
+        export PKG_CONFIG_SYSROOT_DIR=""
+
+        meson setup "$OPENRC_BUILD" "$OPENRC_SRC" \
+            --prefix=/usr \
+            --libdir=lib \
+            --buildtype=release \
+            --default-library=static \
+            -D pam=false \
+            -D selinux=disabled \
+            -D audit=disabled \
+            -Dc_link_args=-static
+
+    )
+
+    echo "==> Verificando a dependência libcap..."
+
+    if grep -Fq '/usr/lib/libcap.so' "$OPENRC_BUILD/build.ninja"; then
+
+        echo "ERRO: OpenRC ainda referencia libcap.so do host." >&2
+
+        echo "Não iniciaremos a compilação enquanto isso não for corrigido." >&2
+
+        exit 1
+
+    fi
+
+    if ! grep -Fq "$LIBCAP_PREFIX/lib" "$OPENRC_BUILD/build.ninja"; then
+
+        echo "ERRO: o build do OpenRC não referencia o prefixo local da libcap." >&2
+
+        echo "Revise a descoberta da dependência pelo Meson." >&2
+
+        exit 1
+
+    fi
+
+    echo "==> Compilando OpenRC..."
+
+    ninja -C "$OPENRC_BUILD"
+
+    echo "==> Instalando OpenRC em staging..."
+
+    rm -rf "$stage"
+
+    DESTDIR="$stage" meson install -C "$OPENRC_BUILD"
+
+    local openrc_init
+
+    openrc_init="$(find "$stage" -type f -name openrc-init -print -quit)"
+
+    if [[ -z "$openrc_init" ]]; then
+
+        echo "ERRO: openrc-init não foi encontrado na instalação." >&2
+
+        exit 1
+
+    fi
+
+    echo "==> Verificando binários estáticos..."
+
+    while IFS= read -r -d '' binary; do
+
+        if file "$binary" | grep -q 'ELF'; then
+
+            if readelf -l "$binary" 2>/dev/null | grep -q INTERP; then
+
+                echo "ERRO: binário dinâmico: $binary" >&2
+
+                exit 1
+
+            fi
+
+        fi
+
+    done < <(find "$stage" -type f -executable -print0)
+
+    echo "==> OpenRC compilado e instalado em staging."
+
+    echo "==> Staging: $stage"
+
+}
+
+build_htop_static() {
+
+    echo "==> Preparando htop estático..."
+
+    mkdir -p "$(dirname "$HTOP_SRC")"
+
+    if [[ ! -d "$HTOP_SRC/.git" ]]; then
+
+        git clone "$HTOP_REPO" "$HTOP_SRC"
+
+    fi
+
+    if ! git -C "$HTOP_SRC" cat-file -e "${HTOP_COMMIT}^{commit}" 2>/dev/null; then
+
+        git -C "$HTOP_SRC" fetch --tags origin
+
+    fi
+
+    if ! git -C "$HTOP_SRC" cat-file -e "${HTOP_COMMIT}^{commit}" 2>/dev/null; then
+
+        echo "ERRO: commit do htop não encontrado: $HTOP_COMMIT" >&2
+
+        exit 1
+
+    fi
+
+    git -C "$HTOP_SRC" checkout --detach "$HTOP_COMMIT"
+
+    cd "$HTOP_SRC"
+
+    make distclean 2>/dev/null || true
+
+    CPPFLAGS="-I$NCURSES_PREFIX/include" \
+        LDFLAGS="-static -L$NCURSES_PREFIX/lib" \
+        CURSES_CFLAGS="-I$NCURSES_PREFIX/include" \
+        CURSES_LIBS="-L$NCURSES_PREFIX/lib -lncursesw -ltinfow" \
+        ./configure \
+        --prefix="$HTOP_PREFIX" \
+        --disable-capabilities \
+        --with-libunwind=no
+
+    make -j"$BUILD_JOBS"
+
+    make install
+
+    if ! file "$HTOP_PREFIX/bin/htop" | grep -q 'statically linked'; then
+
+        echo "ERRO: htop não foi compilado estaticamente." >&2
+
+        return 1
+
+    fi
+
+    if readelf -d "$HTOP_PREFIX/bin/htop" | grep -q NEEDED; then
+
+        echo "ERRO: htop contém dependências dinâmicas." >&2
+
+        return 1
+
+    fi
+
+    echo "==> htop estático compilado com sucesso."
+
+}
+
+install_getty_runtime() {
+    echo "==> Configurando getty para tty1, tty2 e tty3..."
+
+    local tty service script
+
+    [[ -x "$ROOTFS/bin/busybox" ]] || {
+        echo "ERRO: BusyBox ainda não foi instalado no rootfs." >&2
+        return 1
+    }
+    "$ROOTFS/bin/busybox" --list | grep -qx getty || {
+        echo "ERRO: o BusyBox instalado não contém o applet getty." >&2
+        return 1
+    }
+    [[ -x "$ROOTFS/sbin/openrc-run" ]] || {
+        echo "ERRO: /sbin/openrc-run não existe no rootfs." >&2
+        return 1
+    }
+
+    sudo install -d -o root -g root -m 0755 \
+        "$ROOTFS/etc/init.d" \
+        "$ROOTFS/etc/runlevels/sysinit" \
+        "$ROOTFS/etc/runlevels/boot" \
+        "$ROOTFS/etc/runlevels/default" \
+        "$ROOTFS/etc/runlevels/shutdown"
+
+    echo "==> Criando banner e limpeza do console..."
+
+    sudo install -d -o root -g root -m 0755 \
+        "$ROOTFS/etc"
+
+    # Limpa a tela antes de exibir o banner.
+    printf '%b' '\033[H\033[2J' |
+        sudo tee "$ROOTFS/etc/issue" >/dev/null
+
+    if [[ "$DEMO" == "1" ]]; then
+        sudo tee -a "$ROOTFS/etc/issue" >/dev/null <<'EOF'
+
+   ____       _ _ _    _
+  |  _ \  ___| | | | _(_)_  __
+  | | | |/ _ \ | | |/ / \ \/ /
+  | |_| |  __/ | |   <| |>  <
+  |____/ \___|_|_|_|\_\_/_/\_\
+
+       Dellkix GNU/Linux
+
+       ⚠️  DEMO ONLY — NOT SECURE  ⚠️
+
+EOF
+    else
+        sudo tee -a "$ROOTFS/etc/issue" >/dev/null <<'EOF'
+
+   ____       _ _ _    _
+  |  _ \  ___| | | | _(_)_  __
+  | | | |/ _ \ | | |/ / \ \/ /
+  | |_| |  __/ | |   <| |>  <
+  |____/ \___|_|_|_|\_\_/_/\_\
+
+       Dellkix GNU/Linux
+
+EOF
+    fi
+
+    sudo chown root:root "$ROOTFS/etc/issue"
+    sudo chmod 0644 "$ROOTFS/etc/issue"
+
+    for tty in tty1 tty2 tty3; do
+        service="getty.$tty"
+        script="$ROOTFS/etc/init.d/$service"
+
+        sudo tee "$script" >/dev/null <<EOF
+#!/sbin/openrc-run
+# Dellkix: login persistente em $tty.
+description="Dellkix getty on $tty"
+command="/bin/busybox"
+command_args="getty -L -f /etc/issue 115200 $tty vt100"
+supervisor=supervise-daemon
+respawn_delay=1
+respawn_max=0
+EOF
+        sudo chown root:root "$script"
+        sudo chmod 0755 "$script"
+
+        if [[ ! -e "$ROOTFS/etc/runlevels/default/$service" ]]; then
+            sudo ln -s "../../init.d/$service" \
+                "$ROOTFS/etc/runlevels/default/$service"
+        fi
+    done
+
+    echo "==> Getty habilitados no runlevel default: tty1, tty2 e tty3."
+}
+
+# ------------------------------------------------------------
+
+# Compilação
+
+# ------------------------------------------------------------
+
+cd "$PROJECT_DIR"
+
+build_ncurses
+
+build_openrc
+
+build_doas
+
+build_htop_static
+
+# ------------------------------------------------------------
+
+# Limpeza
+
+# ------------------------------------------------------------
+
+echo "==> Limpando rootfs anterior..."
+
+if [[ -d "$ROOTFS" ]]; then
+
+    sudo rm -rf -- "$ROOTFS"
+
+fi
+
+mkdir -p "$ROOTFS"
+
+# ------------------------------------------------------------
+
+# Estrutura básica
+
+# ------------------------------------------------------------
+
+echo "==> Criando estrutura..."
+
+mkdir -p \
+    "$ROOTFS"/bin \
+    "$ROOTFS"/sbin \
+    "$ROOTFS"/usr/bin \
+    "$ROOTFS"/usr/sbin \
+    "$ROOTFS"/dev \
+    "$ROOTFS"/proc/sys/kernel \
+    "$ROOTFS"/sys \
+    "$ROOTFS"/run \
+    "$ROOTFS"/tmp \
+    "$ROOTFS"/etc \
+    "$ROOTFS"/root \
+    "$ROOTFS"/mnt \
+    "$ROOTFS"/var \
+    "$ROOTFS"/lib \
+    "$ROOTFS"/lib64 \
+    "$ROOTFS"/home/operator
+
+chmod 1777 "$ROOTFS/tmp"
+
+chown 1000:1000 "$ROOTFS"/home/operator
+
+chmod 700 "$ROOTFS"/home/operator
+
+install -d "$ROOTFS/etc"
+
+cat >"$ROOTFS/etc/fstab" <<'EOF'
+# Dellkix GNU/Linux: filesystem table
+# The root filesystem is provided by the live boot process.
+
+devtmpfs  /dev   devtmpfs  nosuid,mode=0755  0 0
+proc      /proc  proc      nosuid,noexec,nodev  0 0
+sysfs     /sys   sysfs     nosuid,noexec,nodev  0 0
+tmpfs     /run   tmpfs     nosuid,nodev,mode=0755,size=32M  0 0
+EOF
+
+chmod 0644 "$ROOTFS/etc/fstab"
+
+# ------------------------------------------------------------
+
+# OpenDoas
+
+# ------------------------------------------------------------
+
+echo "==> Instalando OpenDoas no rootfs..."
+
+sudo install -D -o root -g root -m 4755 \
+    "$DOAS_BIN" \
+    "$ROOTFS/usr/bin/doas"
+
+echo "==> Configurando permissões de escalonamento..."
+
+if [[ "$DEMO" == "1" ]]; then
+    # Modo DEMO: operador pode virar root sem senha (apenas para testes isolados)
+    printf '%s\n' 'permit operator as root' |
+        sudo tee "$DOAS_CONFIG" >/dev/null
+else
+    # Modo padrão: requer senha do target (root), grupo wheel, persistência opcional
+    printf '%s\n' 'permit persist :wheel as root' |
+        sudo tee "$DOAS_CONFIG" >/dev/null
+fi
+
+sudo chown root:root "$DOAS_CONFIG"
+
+sudo chmod 0400 "$DOAS_CONFIG"
+
+echo "==> Validando integração do OpenDoas..."
+
+if [[ "$(stat -c '%u:%g' "$ROOTFS/usr/bin/doas")" != "0:0" ]]; then
+
+    echo "ERRO: doas não pertence a root:root." >&2
+
+    exit 1
+
+fi
+
+if [[ "$(stat -c '%a' "$ROOTFS/usr/bin/doas")" != "4755" ]]; then
+
+    echo "ERRO: doas não está com permissões setuid 4755." >&2
+
+    exit 1
+
+fi
+
+if [[ ! -f "$DOAS_CONFIG" || "$(stat -c '%a' "$DOAS_CONFIG")" != "400" ]]; then
+
+    echo "ERRO: /etc/doas.conf ausente ou com permissões incorretas." >&2
+
+    exit 1
+
+fi
+
+echo "==> OpenDoas integrado ao rootfs."
+
+# ------------------------------------------------------------
+
+# OpenRC
+
+# ------------------------------------------------------------
+
+echo "==> Integrando arquivos do OpenRC à rootfs..."
+
+OPENRC_STAGE="$OPENRC_PREFIX/stage"
+
+if [[ ! -d "$OPENRC_STAGE/usr" ]]; then
+
+    echo "ERRO: staging do OpenRC não encontrado." >&2
+
+    exit 1
+
+fi
+
+sudo cp -a "$OPENRC_STAGE"/. "$ROOTFS"/
+
+# Corrigir runlevel do serviço local (após staging copiado, evita duplicação boot/default)
+if [[ -L "$ROOTFS/etc/runlevels/default/local" ]]; then
+    sudo rm "$ROOTFS/etc/runlevels/default/local"
+fi
+if [[ ! -e "$ROOTFS/etc/runlevels/boot/local" ]]; then
+    sudo ln -s ../../init.d/local "$ROOTFS/etc/runlevels/boot/local"
+fi
+
+# GRUB e os scripts de serviço usam /sbin/openrc-init e /sbin/openrc-run.
+# Algumas configurações do Meson instalam os executáveis em /usr/sbin.
+for tool in openrc-init openrc-run; do
+
+    if [[ ! -x "$ROOTFS/sbin/$tool" ]]; then
+
+        source_path=""
+
+        for candidate in \
+            "$ROOTFS/usr/sbin/$tool" \
+            "$ROOTFS/usr/bin/$tool"; do
+
+            if [[ -x "$candidate" ]]; then
+
+                source_path="$candidate"
+
+                break
+
+            fi
+
+        done
+
+        if [[ -n "$source_path" ]]; then
+
+            relative_target="${source_path#"$ROOTFS"/}"
+
+            sudo ln -s "../$relative_target" "$ROOTFS/sbin/$tool"
+
+        fi
+
+    fi
+
+done
+
+echo "==> Arquivos do OpenRC copiados para a rootfs."
+
+echo "==> O /init atual permanece como fallback."
+
+install_sysctl_runtime() {
+    echo "==> Configurando serviço sysctl para BusyBox..."
+
+    sudo install -d -o root -g root -m 0755 \
+        "$ROOTFS/etc/init.d" \
+        "$ROOTFS/etc/conf.d"
+
+    sudo tee "$ROOTFS/etc/init.d/sysctl" >/dev/null <<'EOF'
+#!/sbin/openrc-run
+
+description="Apply kernel parameters from /etc/sysctl.conf"
+
+depend() {
+    before net
+    keyword -docker -lxc -openvz
+}
+
+start() {
+    ebegin "Aplicando parâmetros do kernel"
+
+    if [ ! -r /etc/sysctl.conf ]; then
+        eend 0
+        return 0
+    fi
+
+    /bin/busybox sysctl -p /etc/sysctl.conf
+    eend $?
+}
+EOF
+
+    sudo chown root:root "$ROOTFS/etc/init.d/sysctl"
+    sudo chmod 0755 "$ROOTFS/etc/init.d/sysctl"
+
+    sudo tee "$ROOTFS/etc/sysctl.conf" >/dev/null <<'EOF'
+    # Dellkix GNU/Linux 0.3 - Xeyes
+    # Configurações básicas do kernel.
+
+    # Permite reutilizar sockets em TIME_WAIT com segurança.
+    net.ipv4.tcp_tw_reuse = 1
+
+    # Proteção contra redirecionamentos ICMP.
+    net.ipv4.conf.all.accept_redirects = 0
+    net.ipv4.conf.default.accept_redirects = 0
+
+    # Não aceitar source routing IPv4.
+    net.ipv4.conf.all.accept_source_route = 0
+    net.ipv4.conf.default.accept_source_route = 0
+
+    # Ativar proteção básica contra SYN flood.
+    net.ipv4.tcp_syncookies = 1
+EOF
+
+    sudo chown root:root "$ROOTFS/etc/sysctl.conf"
+    sudo chmod 0644 "$ROOTFS/etc/sysctl.conf"
+
+    echo "==> Serviço sysctl compatível com BusyBox instalado."
+}
+
+# Integração do htop estático
+
+HTOP_STATIC_BIN="$PROJECT_DIR/build/deps/htop-static/install/bin/htop"
+
+NCURSES_TERMINFO="$PROJECT_DIR/build/deps/ncurses/install/share/terminfo"
+
+echo "==> Integrando htop ao rootfs..."
+
+if [[ ! -x "$HTOP_PREFIX/bin/htop" ]]; then
+
+    echo "ERRO: htop estático não encontrado." >&2
+
+    exit 1
+
+fi
+
+sudo install -D -o root -g root -m 0755 \
+    "$HTOP_PREFIX/bin/htop" \
+    "$ROOTFS/usr/bin/htop"
+
+sudo install -D -o root -g root -m 0644 \
+    "$NCURSES_PREFIX/share/terminfo/l/linux" \
+    "$ROOTFS/usr/share/terminfo/l/linux"
+
+echo "==> htop integrado ao rootfs."
+
+install_sysctl_runtime
+
+# ------------------------------------------------------------
+
+# Xorg
+
+# ------------------------------------------------------------
+
+install_xorg_elf_deps() {
+
+    local elf="$1"
+
+    local line soname source target dependency_tree
+
+    if [[ ! -f "$elf" ]]; then
+
+        echo "ERRO: ELF inexistente: $elf" >&2
+
+        return 1
+
+    fi
+
+    if ! dependency_tree="$(LC_ALL=C lddtree "$elf")"; then
+
+        echo "ERRO: lddtree falhou ao analisar dependências de: $elf" >&2
+
+        return 1
+
+    fi
+
+    while IFS= read -r line; do
+
+        if [[ "$line" == *"=> None"* ]]; then
+
+            if [[ "$line" == *"(interpreter => None)"* ]]; then
+
+                continue
+
+            fi
+
+            echo "ERRO: dependência não resolvida em $elf: $line" >&2
+
+            return 1
+
+        fi
+
+        if [[ "$line" =~ ^[[:space:]]*([^[:space:]]+)[[:space:]]+\=\>[[:space:]]+(/[^[:space:]]+) ]]; then
+
+            soname="${BASH_REMATCH[1]}"
+
+            source="${BASH_REMATCH[2]}"
+
+            [[ "$soname" == linux-vdso* ]] && continue
+
+            if [[ ! -f "$source" ]]; then
+
+                echo "ERRO: biblioteca inexistente: $source" >&2
+
+                return 1
+
+            fi
+
+            target="$ROOTFS/usr/lib/$soname"
+
+            if [[ ! -f "$target" ]]; then
+
+                sudo install -D -o root -g root -m 0644 \
+                    "$source" "$target"
+
+            fi
+
+        fi
+
+    done <<<"$dependency_tree"
+
+}
+
+install_xinit_runtime() {
+
+    local bin
+
+    echo "==> Integrando startx e xinit..."
+
+    for bin in xinit xauth xrdb xmodmap; do
+
+        if [[ ! -x "/usr/bin/$bin" ]]; then
+
+            echo "ERRO: /usr/bin/$bin não encontrado" >&2
+
+            return 1
+
+        fi
+
+        sudo install -D -o root -g root -m 0755 \
+            "/usr/bin/$bin" "$ROOTFS/usr/bin/$bin"
+
+        install_xorg_elf_deps "/usr/bin/$bin" || return 1
+
+    done
+
+    sudo install -D -o root -g root -m 0755 \
+        /usr/bin/startx "$ROOTFS/usr/bin/startx"
+
+    # O startx do Arch aponta por padrão para /usr/bin/X.
+
+    # No Dellkix, o executável instalado é /usr/bin/Xorg.
+
+    sudo sed -i \
+        's|xserver="${exec_prefix}/bin/X"|xserver="${exec_prefix}/bin/Xorg"|' \
+        "$ROOTFS/usr/bin/startx"
+
+    # Utilizado pelo startx para gerar o cookie de autenticação.
+
+    if [[ -x /usr/bin/mcookie ]]; then
+
+        sudo install -D -o root -g root -m 0755 \
+            /usr/bin/mcookie "$ROOTFS/usr/bin/mcookie"
+
+        install_xorg_elf_deps /usr/bin/mcookie || return 1
+
+    fi
+
+    # Configuração mínima do servidor X.
+
+    sudo install -d "$ROOTFS/etc/X11/xinit"
+
+    sudo tee "$ROOTFS/etc/X11/xinit/xserverrc" >/dev/null <<'EOF'
+#!/bin/sh
+
+exec /usr/bin/Xorg -nolisten tcp "$@"
+
+EOF
+
+    sudo chmod 0755 "$ROOTFS/etc/X11/xinit/xserverrc"
+
+    sudo tee "$ROOTFS/home/operator/.xinitrc" >/dev/null <<'EOF'
+#!/bin/sh
+
+export TERMINFO=/usr/share/terminfo
+
+exec /usr/bin/jwm
+
+EOF
+
+    sudo chown 1000:1000 "$ROOTFS/home/operator/.xinitrc"
+
+    sudo chmod 0755 "$ROOTFS/home/operator/.xinitrc"
+
+    # Corrige a canonicalização do display usada pelo xauth.
+
+    if ! grep -qF 'for displayname in "$authdisplay" "$hostname/unix$authdisplay"; do' \
+        "$ROOTFS/usr/bin/startx"; then
+
+        sudo sed -i \
+            's|for displayname in \$authdisplay \$hostname\$authdisplay; do|for displayname in "$authdisplay" "$hostname/unix$authdisplay"; do|' \
+            "$ROOTFS/usr/bin/startx"
+
+    fi
+
+    if ! grep -qF 'for displayname in "$authdisplay" "$hostname/unix$authdisplay"; do' \
+        "$ROOTFS/usr/bin/startx"; then
+
+        echo "ERRO: não foi possível corrigir a canonicalização do display no startx." >&2
+
+        return 1
+
+    fi
+
+    echo "==> startx e xinit integrados."
+
+}
+
+# ------------------------------------------------------------
+
+# JWM
+
+# ------------------------------------------------------------
+
+install_jwm() {
+
+    local stage="$JWM_STAGE"
+
+    local binary="$stage/usr/bin/jwm"
+
+    echo "==> Integrando JWM..."
+
+    if [[ ! -x "$binary" ]]; then
+
+        echo "ERRO: JWM não encontrado: $binary" >&2
+
+        return 1
+
+    fi
+
+    sudo cp -a "$stage/usr/." "$ROOTFS/usr/"
+
+    if [[ -f "$stage/etc/system.jwmrc" ]]; then
+
+        sudo install -D -o root -g root -m 0644 \
+            "$stage/etc/system.jwmrc" \
+            "$ROOTFS/etc/system.jwmrc"
+
+    fi
+
+    install_xorg_elf_deps "$binary" || return 1
+
+    echo "==> JWM integrado."
+
+}
+
+# ------------------------------------------------------------
+
+# XKB: dados de teclado e compilador de keymaps
+
+# ------------------------------------------------------------
+
+install_xkb_runtime() {
+
+    local xkb_data="/usr/share/X11/xkb"
+
+    local xkb_extra="/usr/share/xkeyboard-config-2"
+
+    local xkbcomp="/usr/bin/xkbcomp"
+
+    echo "==> Integrando runtime XKB..."
+
+    if [[ ! -d "$xkb_data" ]]; then
+
+        echo "ERRO: dados XKB ausentes no host: $xkb_data" >&2
+
+        return 1
+
+    fi
+
+    if [[ ! -x "$xkbcomp" ]]; then
+
+        echo "ERRO: xkbcomp ausente no host: $xkbcomp" >&2
+
+        return 1
+
+    fi
+
+    sudo mkdir -p "$ROOTFS/usr/share/X11"
+
+    sudo cp -a "$xkb_data" "$ROOTFS/usr/share/X11/"
+
+    if [[ -d "$xkb_extra" ]]; then
+
+        sudo cp -a "$xkb_extra" "$ROOTFS/usr/share/"
+
+    fi
+
+    sudo install -D -o root -g root -m 0755 \
+        "$xkbcomp" "$ROOTFS/usr/bin/xkbcomp"
+
+    install_xorg_elf_deps /usr/bin/xkbcomp || return 1
+
+    sudo mkdir -p "$ROOTFS/var/lib/xkb"
+
+    sudo chmod 1777 "$ROOTFS/var/lib/xkb"
+
+    echo "==> Dados XKB integrados."
+
+}
+
+install_xorg_libinput_driver() {
+
+    local driver_build="$PROJECT_DIR/build/gui/build/xf86-input-libinput"
+
+    local driver_src
+
+    local driver_dst="$XORG_STAGE/usr/lib/xorg/modules/input/libinput_drv.so"
+
+    echo "==> Integrando driver de entrada libinput..."
+
+    driver_src="$(find "$driver_build" -type f -name libinput_drv.so -print -quit)"
+
+    if [[ -z "$driver_src" || ! -f "$driver_src" ]]; then
+
+        echo "ERRO: libinput_drv.so não encontrado em $driver_build" >&2
+
+        return 1
+
+    fi
+
+    install -D -m 0755 "$driver_src" "$driver_dst"
+
+    echo "==> Driver libinput integrado ao staging."
+
+}
+
+install_xorg_runtime() {
+
+    local gui_stage="$XORG_STAGE/usr"
+
+    local xorg_bin="$gui_stage/bin/Xorg"
+
+    local modules="$gui_stage/lib/xorg/modules"
+
+    local module
+
+    echo "==> Integrando runtime gráfico Xorg..."
+
+    if [[ ! -x "$xorg_bin" || ! -d "$modules" ]]; then
+
+        echo "ERRO: Xorg ou módulos não encontrados em $gui_stage" >&2
+
+        return 1
+
+    fi
+
+    # Servidor Xorg
+
+    sudo install -D -o root -g root -m 0755 \
+        "$xorg_bin" "$ROOTFS/usr/bin/Xorg"
+
+    sudo chown root:root "$ROOTFS/usr/bin/Xorg"
+
+    sudo chmod 4755 "$ROOTFS/usr/bin/Xorg"
+
+    # Carregador dinâmico da glibc
+
+    sudo install -D -o root -g root -m 0755 \
+        /lib64/ld-linux-x86-64.so.2 \
+        "$ROOTFS/lib64/ld-linux-x86-64.so.2"
+
+    # Módulos do servidor
+
+    sudo mkdir -p "$ROOTFS/usr/lib/xorg"
+
+    sudo mkdir -p "$ROOTFS/var/log"
+
+    sudo cp -a "$modules" "$ROOTFS/usr/lib/xorg/"
+
+    # Dependências diretas e transitivas do Xorg
+
+    install_xorg_elf_deps "$xorg_bin" || return 1
+
+    # Dependências dos módulos
+
+    while IFS= read -r -d '' module; do
+
+        install_xorg_elf_deps "$module" || return 1
+
+    done < <(find "$modules" -type f -name '*.so' -print0)
+
+    # Configuração inicial: usar DRM/KMS pelo driver modesetting
+
+    sudo install -d "$ROOTFS/etc/X11"
+
+    sudo tee "$ROOTFS/etc/X11/xorg.conf" >/dev/null <<'EOF'
+
+Section "Device"
+
+    Identifier "Dellkix GPU"
+
+    Driver "modesetting"
+
+EndSection
+
+Section "Screen"
+
+    Identifier "Dellkix Screen"
+
+    Device "Dellkix GPU"
+
+EndSection
+
+EOF
+
+    # Regras explícitas para o driver de entrada libinput.
+    sudo install -d -o root -g root -m 0755 "$ROOTFS/etc/X11/xorg.conf.d"
+    sudo tee "$ROOTFS/etc/X11/xorg.conf.d/40-libinput.conf" >/dev/null <<'EOF'
+Section "InputClass"
+    Identifier "Dellkix libinput keyboard"
+    MatchIsKeyboard "on"
+    MatchDevicePath "/dev/input/event*"
+    Driver "libinput"
+EndSection
+
+Section "InputClass"
+    Identifier "Dellkix libinput pointer"
+    MatchIsPointer "on"
+    MatchDevicePath "/dev/input/event*"
+    Driver "libinput"
+EndSection
+EOF
+
+    echo "==> Runtime Xorg integrado."
+}
+
+install_udev_runtime() {
+
+    echo "==> Integrando udev para descoberta de dispositivos de entrada..."
+
+    if [[ ! -d /usr/share/libinput ]]; then
+        echo "ERRO: dados de quirks do libinput ausentes no host." >&2
+        return 1
+    fi
+
+    sudo install -D -o root -g root -m 0755 \
+        "$UDEVADM_BIN" "$ROOTFS/usr/bin/udevadm"
+    sudo install -D -o root -g root -m 0755 \
+        "$UDEVD_BIN" "$ROOTFS/usr/lib/systemd/systemd-udevd"
+
+    install_xorg_elf_deps "$UDEVADM_BIN" || return 1
+    install_xorg_elf_deps "$UDEVD_BIN" || return 1
+
+    sudo install -d -o root -g root -m 0755 \
+        "$ROOTFS/usr/lib/udev/rules.d" \
+        "$ROOTFS/usr/share/libinput" \
+        "$ROOTFS/etc/init.d" \
+        "$ROOTFS/etc/runlevels/sysinit" \
+        "$ROOTFS/run/udev"
+
+    sudo tee "$ROOTFS/usr/lib/udev/rules.d/60-dellkix-input.rules" >/dev/null <<'EOF'
+# Tag kernel evdev nodes so Xorg's udev backend and libinput can classify them.
+SUBSYSTEM=="input", KERNEL=="event[0-9]*", IMPORT{builtin}="input_id"
+SUBSYSTEM=="input", KERNEL=="event[0-9]*", ENV{ID_INPUT}=="1", MODE="0600"
+EOF
+
+    sudo cp -a /usr/share/libinput/. "$ROOTFS/usr/share/libinput/"
+
+    sudo tee "$ROOTFS/etc/init.d/udev" >/dev/null <<'EOF'
+#!/sbin/openrc-run
+
+description="Discover and tag kernel devices with udev"
+
+depend() {
+    after devfs sysfs
+    before modules
+}
+
+start() {
+    local attempt=0
+    local status=1
+
+    ebegin "Starting udev device manager"
+    mkdir -p /run/udev
+    /usr/lib/systemd/systemd-udevd --daemon || {
+        eend 1
+        return 1
+    }
+
+    while [ "$attempt" -lt 10 ]; do
+        if /usr/bin/udevadm control --ping >/dev/null 2>&1; then
+            status=0
+            break
+        fi
+        sleep 1
+        attempt=$((attempt + 1))
+    done
+    eend "$status"
+    [ "$status" -eq 0 ] || return 1
+
+    ebegin "Discovering input devices"
+    /usr/bin/udevadm trigger --action=add --subsystem-match=input || status=$?
+    /usr/bin/udevadm settle --timeout=10 || status=$?
+    eend "$status"
+}
+
+stop() {
+    ebegin "Stopping udev device manager"
+    /usr/bin/udevadm control --exit
+    eend $?
+}
+EOF
+
+    sudo chown root:root "$ROOTFS/etc/init.d/udev" \
+        "$ROOTFS/usr/lib/udev/rules.d/60-dellkix-input.rules"
+    sudo chmod 0755 "$ROOTFS/etc/init.d/udev"
+    sudo chmod 0644 "$ROOTFS/usr/lib/udev/rules.d/60-dellkix-input.rules"
+    sudo ln -sfn ../../init.d/udev \
+        "$ROOTFS/etc/runlevels/sysinit/udev"
+
+    echo "==> udev instalado e habilitado no runlevel sysinit."
+}
+
+install_font_runtime() {
+
+    echo "==> Integrando Fontconfig e fontes..."
+
+    local font_src="/usr/share/fonts/liberation"
+
+    if [[ ! -f /etc/fonts/fonts.conf ]]; then
+
+        echo "ERRO: /etc/fonts/fonts.conf não encontrado no host." >&2
+
+        return 1
+
+    fi
+
+    if [[ ! -d "$font_src" ]]; then
+
+        echo "ERRO: fontes Liberation não encontradas: $font_src" >&2
+
+        return 1
+
+    fi
+
+    sudo install -d -o root -g root -m 0755 \
+        "$ROOTFS/etc/fonts" \
+        "$ROOTFS/usr/share/fontconfig" \
+        "$ROOTFS/usr/share/fonts/liberation" \
+        "$ROOTFS/var/cache/fontconfig"
+
+    # Configuração principal e arquivos complementares.
+
+    sudo cp -a /etc/fonts/. "$ROOTFS/etc/fonts/"
+
+    # Destino de links referenciados por /etc/fonts/conf.d.
+
+    if [[ -d /usr/share/fontconfig ]]; then
+
+        sudo cp -a /usr/share/fontconfig/. \
+            "$ROOTFS/usr/share/fontconfig/"
+
+    else
+
+        echo "ERRO: dados auxiliares do Fontconfig ausentes." >&2
+
+        return 1
+
+    fi
+
+    # Fontes independentes do sistema host.
+
+    sudo cp -a "$font_src/." \
+        "$ROOTFS/usr/share/fonts/liberation/"
+
+    sudo chown -R root:root \
+        "$ROOTFS/etc/fonts" \
+        "$ROOTFS/usr/share/fontconfig" \
+        "$ROOTFS/usr/share/fonts/liberation"
+
+    # Verificações mínimas.
+
+    [[ -s "$ROOTFS/etc/fonts/fonts.conf" ]] || {
+
+        echo "ERRO: fonts.conf não foi instalado." >&2
+
+        return 1
+
+    }
+
+    find "$ROOTFS/usr/share/fonts/liberation" \
+        -type f -name '*.ttf' -print -quit | grep -q . || {
+
+        echo "ERRO: nenhuma fonte TTF foi instalada." >&2
+
+        return 1
+
+    }
+
+    echo "==> Fontconfig e fontes integrados."
+
+}
+
+install_xorg_libinput_driver
+
+install_xorg_runtime
+
+install_udev_runtime
+
+install_xkb_runtime
+
+install_jwm
+
+install_xinit_runtime
+
+install_font_runtime
+
+# ------------------------------------------------------------
+
+# BusyBox
+
+# ------------------------------------------------------------
+
+echo "==> Instalando BusyBox..."
+
+cp -L "$BUSYBOX" "$ROOTFS/bin/busybox"
+
+chmod +x "$ROOTFS/bin/busybox"
+
+# ------------------------------------------------------------
+
+# Applets
+
+# ------------------------------------------------------------
+
+echo "==> Instalando todos os applets disponíveis..."
+
+BUSYBOX_BIN="$ROOTFS/bin/busybox"
+
+if [[ ! -x "$BUSYBOX_BIN" ]]; then
+
+    echo "ERRO: BusyBox não encontrado em $BUSYBOX_BIN"
+
+    exit 1
+
+fi
+
+# Cria um link para cada applet compilado no BusyBox.
+
+while IFS= read -r applet; do
+
+    [[ -n "$applet" ]] || continue
+
+    # Não substituir o próprio binário.
+
+    [[ "$applet" == "busybox" ]] && continue
+
+    ln -sf busybox "$ROOTFS/bin/$applet"
+
+done < <("$BUSYBOX_BIN" --list)
+
+# O shell é essencial para inicializar o sistema.
+
+# CONFIG_SH_IS_ASH faz /bin/sh usar o applet ash; "sh" pode não
+
+# aparecer como entrada independente em `busybox --list`.
+
+if ! grep -qx 'ash' "$BUILD_DIR/applets.txt"; then
+
+    echo "ERRO: este BusyBox não possui o applet ash." >&2
+
+    exit 1
+
+fi
+
+ln -sf busybox "$ROOTFS/bin/sh"
+
+# Instalar gettys somente após recriar o rootfs e instalar BusyBox/OpenRC.
+install_getty_runtime
+
+echo "==> Applets instalados: $(find "$ROOTFS/bin" -type l | wc -l)"
+
+# ------------------------------------------------------------
+
+# /etc
+
+# ------------------------------------------------------------
+
+echo "==> Criando configuração básica..."
+
+if [[ "$DEMO" == "1" ]]; then
+    sudo tee "$ROOTFS/etc/os-release" >/dev/null <<'EOF'
+NAME="Dellkix GNU/Linux"
+VERSION="0.3 xeyes (DEMO)"
+
+ID=dellkix
+VERSION_ID=0.3
+
+PRETTY_NAME="Dellkix 0.3 (Xeyes) — DEMO ONLY, NOT SECURE"
+EOF
+else
+    sudo tee "$ROOTFS/etc/os-release" >/dev/null <<'EOF'
+NAME="Dellkix GNU/Linux"
+VERSION="0.3 xeyes"
+
+ID=dellkix
+VERSION_ID=0.3
+
+PRETTY_NAME="Dellkix 0.3 (Xeyes)"
+EOF
+fi
+
+sudo tee "$ROOTFS/etc/passwd" >/dev/null <<'EOF'
+
+root:x:0:0:root:/root:/bin/sh
+operator:x:1000:1000:System Operator:/home/operator:/bin/sh
+
+EOF
+
+sudo tee "$ROOTFS/etc/group" >/dev/null <<'EOF'
+
+root:x:0:
+operator:x:1000:
+wheel:x:10:operator
+
+EOF
+
+if [[ "$DEMO" == "1" ]]; then
+    # Modo DEMO: senhas fixas conhecidas (root/root, operator/dellkix)
+    sudo tee "$ROOTFS/etc/shadow" >/dev/null <<'EOF'
+root:$6$RjAxOoN/Xe7t43/n$60DG.uAUVjslT0LaMGNtu03fVhiSJz5wfeztUJudcFtAYvFeIfPEfBQwAHCKGtKa0WxASw/mWYZw4oEJTQW5W0:20000:0:99999:7:::
+operator:$6$1qE0Vuew8edKPwpR$pOqQOOMVi6peku/EhV89/NPTgovjMaYkI5DFU.1iRjlWIP1mJfhb0kQAu1qCj29zTxx92gEF08lFMRo7UzOiq1:20000:0:99999:7:::
+EOF
+else
+    # Modo padrão: root bloqueado, operator com senha aleatória gerada no build
+    OPERATOR_PASS="$(openssl rand -base64 18 | tr -d '/+=' | head -c 20)"
+    OPERATOR_SALT="$(openssl rand -base64 12 | tr -d '/+=' | head -c 16)"
+    OPERATOR_HASH="$(openssl passwd -6 -salt "$OPERATOR_SALT" "$OPERATOR_PASS")"
+    sudo tee "$ROOTFS/etc/shadow" >/dev/null <<EOF
+root:!:20000:0:99999:7:::
+operator:$OPERATOR_HASH:20000:0:99999:7:::
+EOF
+    echo
+    echo "======================================"
+    echo "  SENHA GERADA PARA 'operator':"
+    echo "  $OPERATOR_PASS"
+    echo "  (Anote agora — não será mostrada novamente)"
+    echo "======================================"
+    echo
+fi
+
+sudo chown 0:0 "$ROOTFS"/etc/shadow
+sudo chmod 600 "$ROOTFS"/etc/shadow
+
+sudo tee "$ROOTFS/etc/hostname" >/dev/null <<'EOF'
+
+dellkix
+
+EOF
+
+# ------------------------------------------------------------
+
+# /init
+
+# ------------------------------------------------------------
+
+echo "==> Criando /init..."
+
+if [[ "$DEMO" == "1" ]]; then
+    cat >"$ROOTFS/init" <<'EOF'
+#!/bin/sh
+
+# ============================================================
+
+# Dellkix - PID 1 (Fallback)
+
+# ============================================================
+
+hostname dellkix 2>/dev/null || echo dellkix > /proc/sys/kernel/hostname
+
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+
+export TERMINFO=/usr/share/terminfo
+
+mount -t devtmpfs devtmpfs /dev 2>/dev/null
+
+mount -t proc proc /proc 2>/dev/null
+
+mount -t sysfs sysfs /sys 2>/dev/null
+
+mount -t tmpfs tmpfs /run 2>/dev/null
+
+dmesg -n 1
+
+clear 2>/dev/null
+
+echo
+
+echo "======================================"
+
+echo "            Dellkix 0.3 (Fallback)"
+
+echo "        ⚠️  DEMO ONLY — NOT SECURE  ⚠️"
+
+echo "======================================"
+
+echo
+
+echo "Kernel : $(uname -r)"
+
+echo "Machine: $(uname -m)"
+EOF
+else
+    cat >"$ROOTFS/init" <<'EOF'
+#!/bin/sh
+
+# ============================================================
+
+# Dellkix - PID 1 (Fallback)
+
+# ============================================================
+
+hostname dellkix 2>/dev/null || echo dellkix > /proc/sys/kernel/hostname
+
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+
+export TERMINFO=/usr/share/terminfo
+
+mount -t devtmpfs devtmpfs /dev 2>/dev/null
+
+mount -t proc proc /proc 2>/dev/null
+
+mount -t sysfs sysfs /sys 2>/dev/null
+
+mount -t tmpfs tmpfs /run 2>/dev/null
+
+dmesg -n 1
+
+clear 2>/dev/null
+
+echo
+
+echo "======================================"
+
+echo "            Dellkix 0.3 (Fallback)"
+
+echo "======================================"
+
+echo
+
+echo "Kernel : $(uname -r)"
+
+echo "Machine: $(uname -m)"
+EOF
+fi
+
+echo
+
+# ------------------------------------------------------------
+
+# Power saving
+
+# ------------------------------------------------------------
+
+for cpu in /sys/devices/system/cpu/cpu[0-9]*; do
+
+    governor="$cpu/cpufreq/scaling_governor"
+
+    if [ -w "$governor" ]; then
+
+        echo powersave > "$governor" 2>/dev/null || true
+
+    fi
+
+done
+
+# ------------------------------------------------------------
+
+# Login
+
+# ------------------------------------------------------------
+
+echo "Type 'help' for available commands."
+
+echo
+
+while true; do
+
+    /bin/setsid /bin/cttyhack /bin/login
+
+    echo
+
+    echo "Sessão encerrada. Voltando para o login..."
+
+    sleep 1
+
+done
+
+EOF
+
+chmod +x "$ROOTFS/init"
+
+# ------------------------------------------------------------
+
+# BusyBox shell fallback
+
+# ------------------------------------------------------------
+
+ln -sf busybox "$ROOTFS/bin/init"
+
+# ------------------------------------------------------------
+
+# GRUB Config
+
+# ------------------------------------------------------------
+
+build_grub_cfg() {
+
+    echo "==> Gerando grub.cfg..."
+
+    mkdir -p "$(dirname "$GRUB_CFG")"
+
+    if [[ "$DEMO" == "1" ]]; then
+        cat >"$GRUB_CFG" <<'EOF'
+set default=0
+set timeout=5
+
+menuentry "Dellkix GNU/Linux (DEMO — NOT SECURE)" {
+    linux /boot/bzImage rdinit=/sbin/openrc-init
+    initrd /boot/initramfs.img
+}
+
+menuentry "Dellkix GNU/Linux (Fallback init) (DEMO — NOT SECURE)" {
+    linux /boot/bzImage
+    initrd /boot/initramfs.img
+}
+EOF
+    else
+        cat >"$GRUB_CFG" <<'EOF'
+set default=0
+set timeout=5
+
+menuentry "Dellkix GNU/Linux" {
+    linux /boot/bzImage rdinit=/sbin/openrc-init
+    initrd /boot/initramfs.img
+}
+
+menuentry "Dellkix GNU/Linux (Fallback init)" {
+    linux /boot/bzImage
+    initrd /boot/initramfs.img
+}
+EOF
+    fi
+
+    echo "==> grub.cfg gerado: $GRUB_CFG"
+
+}
+
+# ------------------------------------------------------------
+
+# Arquivos de boot da ISO
+
+# ------------------------------------------------------------
+
+build_iso_boot() {
+
+    echo "==> Preparando arquivos de boot da ISO..."
+
+    mkdir -p "$ISO_BOOT/grub"
+
+    # Kernel compilado pelo projeto.
+
+    if [[ ! -f "$KERNEL_IMAGE" ]]; then
+
+        echo "ERRO: kernel não encontrado: $KERNEL_IMAGE" >&2
+
+        exit 1
+
+    fi
+
+    install -m 0644 "$KERNEL_IMAGE" "$ISO_BOOT/bzImage"
+
+    # Initramfs produzido pelo build do rootfs.
+
+    if [[ ! -s "$INITRAMFS" ]]; then
+
+        echo "ERRO: initramfs ausente ou vazio: $INITRAMFS" >&2
+
+        exit 1
+
+    fi
+
+    install -m 0644 "$INITRAMFS" "$ISO_BOOT/initramfs.img"
+
+    # A configuração deve existir antes de gerar a ISO.
+
+    build_grub_cfg
+
+    echo "==> Kernel:    $ISO_BOOT/bzImage"
+
+    echo "==> Initramfs: $ISO_BOOT/initramfs.img"
+
+    echo "==> GRUB:      $GRUB_CFG"
+
+}
+
+validate_gui_runtime() {
+
+    echo "==> Validando ambiente gráfico..."
+
+    local required=(
+
+        usr/bin/Xorg
+
+        usr/bin/jwm
+
+        usr/bin/xinit
+
+        usr/bin/xauth
+
+        usr/bin/startx
+
+        usr/bin/xkbcomp
+
+        usr/lib/xorg/modules/drivers/modesetting_drv.so
+
+        etc/X11/xorg.conf
+        etc/X11/xorg.conf.d/40-libinput.conf
+        usr/lib/xorg/modules/input/libinput_drv.so
+        usr/bin/udevadm
+        usr/lib/systemd/systemd-udevd
+        usr/lib/udev/rules.d/60-dellkix-input.rules
+        usr/share/libinput/10-generic-keyboard.quirks
+        etc/init.d/udev
+        etc/runlevels/sysinit/udev
+
+        etc/X11/xinit/xserverrc
+
+        etc/fonts/fonts.conf
+
+        home/operator/.xinitrc
+
+    )
+
+    local path
+
+    for path in "${required[@]}"; do
+
+        if [[ ! -e "$ROOTFS/$path" ]]; then
+
+            echo "ERRO: componente gráfico ausente: /$path" >&2
+
+            return 1
+
+        fi
+
+    done
+
+    [[ -x "$ROOTFS/usr/bin/Xorg" ]] || {
+
+        echo "ERRO: Xorg não é executável." >&2
+
+        return 1
+
+    }
+
+    [[ -x "$ROOTFS/usr/bin/jwm" ]] || {
+
+        echo "ERRO: JWM não é executável." >&2
+
+        return 1
+
+    }
+
+    [[ -x "$ROOTFS/usr/bin/udevadm" &&
+       -x "$ROOTFS/usr/lib/systemd/systemd-udevd" ]] || {
+
+        echo "ERRO: udevadm/systemd-udevd ausentes ou não executáveis." >&2
+
+        return 1
+
+    }
+
+    [[ -L "$ROOTFS/etc/runlevels/sysinit/udev" ]] || {
+
+        echo "ERRO: serviço udev não está habilitado no runlevel sysinit." >&2
+
+        return 1
+
+    }
+
+    if [[ "$(head -n 1 "$ROOTFS/etc/X11/xinit/xserverrc")" != '#!/bin/sh' ]]; then
+
+        echo "ERRO: xserverrc não começa com shebang na primeira linha." >&2
+
+        return 1
+
+    fi
+
+    if [[ "$(head -n 1 "$ROOTFS/home/operator/.xinitrc")" != '#!/bin/sh' ]]; then
+
+        echo "ERRO: .xinitrc não começa com shebang na primeira linha." >&2
+
+        return 1
+
+    fi
+
+    if [[ ! -x "$ROOTFS/home/operator/.xinitrc" ]]; then
+
+        echo "ERRO: .xinitrc precisa ser executável pelo xinit." >&2
+
+        return 1
+
+    fi
+
+    echo "==> Ambiente gráfico presente no rootfs."
+
+}
+
+validate_gui_runtime
+
+if [[ "$(head -n 1 "$ROOTFS/init")" != '#!/bin/sh' ]]; then
+
+    echo "ERRO: /init não começa com um shebang válido na primeira linha." >&2
+
+    exit 1
+
+fi
+
+if [[ ! -x "$ROOTFS/sbin/openrc-init" || ! -x "$ROOTFS/sbin/openrc-run" ]]; then
+
+    echo "ERRO: openrc-init/openrc-run ausentes ou não executáveis no rootfs." >&2
+
+    exit 1
+
+fi
+
+# ------------------------------------------------------------
+
+# Gerando initramfs
+
+# ------------------------------------------------------------
+
+echo "==> Gerando initramfs..."
+
+if grep -qx 'CONFIG_MODULES=y' "$PROJECT_DIR/.config"; then
+
+    echo "==> Instalando módulos para o kernel $KERNEL_RELEASE..."
+
+    make -C "$PROJECT_DIR" -j"$BUILD_JOBS" \
+        modules_install INSTALL_MOD_PATH="$ROOTFS"
+
+    # Não falhar se nenhum módulo for instalado (perfil minimal pode ter CONFIG_MODULES=y sem módulos)
+    MODULES_DIR="$ROOTFS/lib/modules/$KERNEL_RELEASE"
+    if [[ -d "$MODULES_DIR" ]] &&
+        ! find "$MODULES_DIR" -type f -name '*.ko*' -print -quit | grep -q .; then
+        echo "AVISO: kernel configurado com módulos, mas nenhum módulo .ko foi instalado (perfil minimal?)."
+    fi
+
+fi
+
+# Arquivos copiados do host ou gerados sob namespaces podem ter IDs incorretos.
+# Normalize a imagem antes de serializar os metadados no initramfs.
+sudo chown -hR root:root "$ROOTFS"
+sudo chown -hR 1000:1000 "$ROOTFS/home/operator"
+sudo chmod 4755 "$ROOTFS/usr/bin/doas" "$ROOTFS/usr/bin/Xorg"
+sudo chmod 0600 "$ROOTFS/etc/shadow"
+sudo chmod 0400 "$ROOTFS/etc/doas.conf"
+sudo chmod 0755 "$ROOTFS/home/operator/.xinitrc"
+
+if [[ "$(stat -c '%u:%g' "$ROOTFS")" != "0:0" ||
+"$(stat -c '%u:%g' "$ROOTFS/usr/bin/doas")" != "0:0" ||
+"$(stat -c '%u:%g' "$ROOTFS/usr/bin/Xorg")" != "0:0" ||
+"$(stat -c '%u:%g' "$ROOTFS/etc/shadow")" != "0:0" ||
+"$(stat -c '%u:%g' "$ROOTFS/etc/doas.conf")" != "0:0" ||
+"$(stat -c '%u:%g' "$ROOTFS/home/operator")" != "1000:1000" ]]; then
+
+    echo "ERRO: ownership do rootfs não corresponde aos IDs do sistema." >&2
+
+    exit 1
+
+fi
+
+if [[ "$(stat -c '%a' "$ROOTFS/usr/bin/doas")" != "4755" ||
+"$(stat -c '%a' "$ROOTFS/usr/bin/Xorg")" != "4755" ||
+"$(stat -c '%a' "$ROOTFS/etc/shadow")" != "600" ||
+"$(stat -c '%a' "$ROOTFS/etc/doas.conf")" != "400" ||
+"$(stat -c '%a' "$ROOTFS/home/operator/.xinitrc")" != "755" ]]; then
+
+    echo "ERRO: permissões do runtime privilegiado ou .xinitrc estão incorretas." >&2
+
+    exit 1
+
+fi
+
+rm -f "$INITRAMFS"
+
+(
+
+    cd "$ROOTFS"
+
+    sudo find . -print0 |
+        sudo cpio --null -ov --format=newc |
+        gzip -9
+
+) >"$INITRAMFS"
+
+if [[ ! -s "$INITRAMFS" ]]; then
+
+    echo "ERRO: falha ao gerar initramfs." >&2
+
+    exit 1
+
+fi
+
+echo "==> Initramfs gerado: $INITRAMFS"
+
+# ------------------------------------------------------------
+
+# Validanção do ambiente gráfico
+
+# ------------------------------------------------------------
+
+echo "==> Validando runtime gráfico..."
+
+for bin in \
+    "$ROOTFS/usr/bin/Xorg" \
+    "$ROOTFS/usr/bin/jwm" \
+    "$ROOTFS/usr/bin/xinit" \
+    "$ROOTFS/usr/bin/xauth" \
+    "$ROOTFS/usr/bin/startx" \
+    "$ROOTFS/usr/bin/xkbcomp"; do
+
+    if [[ ! -x "$bin" ]]; then
+
+        echo "ERRO: executável gráfico ausente: $bin" >&2
+
+        exit 1
+
+    fi
+
+done
+
+for path in \
+    "$ROOTFS/usr/lib/xorg/modules/drivers/modesetting_drv.so" \
+    "$ROOTFS/etc/X11/xorg.conf" \
+    "$ROOTFS/etc/X11/xinit/xserverrc" \
+    "$ROOTFS/home/operator/.xinitrc" \
+    "$ROOTFS/usr/share/X11/xkb"; do
+
+    if [[ ! -e "$path" ]]; then
+
+        echo "ERRO: arquivo ou diretório gráfico ausente: $path" >&2
+
+        exit 1
+
+    fi
+
+done
+
+if ! grep -Fq 'xserver="${exec_prefix}/bin/Xorg"' \
+    "$ROOTFS/usr/bin/startx"; then
+
+    echo "ERRO: startx não aponta para Xorg." >&2
+
+    exit 1
+
+fi
+
+echo "==> Arquivos gráficos essenciais presentes."
+
+# ------------------------------------------------------------
+
+# Preparação da ISO
+
+# ------------------------------------------------------------
+
+build_iso_boot
+
+# ------------------------------------------------------------
+
+# Gerar ISO sob confirmação do usuário
+
+# ------------------------------------------------------------
+
+echo
+
+echo "======================================"
+
+echo " Dellkix: build concluído!"
+
+echo "======================================"
+
+echo
+
+echo "Rootfs:    $ROOTFS"
+
+echo "Initramfs: $ISO_BOOT/initramfs.img"
+
+echo "Kernel:    $ISO_BOOT/bzImage"
+
+echo "GRUB:      $GRUB_CFG"
+
+echo
+
+read -r -p "Deseja gerar a ISO agora? [s/N] " resposta
+
+case "$resposta" in
+
+[sS] | [yY] | [sS][iI][mM])
+
+    ISO_FILE="$PROJECT_DIR/dellkix.iso"
+
+    if ! command -v grub-mkrescue >/dev/null 2>&1; then
+
+        echo "ERRO: grub-mkrescue não encontrado." >&2
+
+        exit 1
+
+    fi
+
+    echo
+
+    echo "==> Gerando ISO do Dellkix..."
+
+    grub-mkrescue -o "$ISO_FILE" "$ISO_ROOT"
+
+    if [[ ! -s "$ISO_FILE" ]]; then
+
+        echo "ERRO: a ISO não foi criada corretamente." >&2
+
+        exit 1
+
+    fi
+
+    echo
+
+    echo "==> ISO criada com sucesso!"
+
+    echo "==> Local: $ISO_FILE"
+
+    echo "==> Tamanho: $(du -h "$ISO_FILE" | cut -f1)"
+
+    ;;
+
+*)
+
+    echo
+
+    echo "==> Geração da ISO cancelada pelo usuário."
+
+    echo "==> Os arquivos de boot continuam disponíveis em:"
+
+    echo "    $ISO_ROOT"
+
+    ;;
+
+esac

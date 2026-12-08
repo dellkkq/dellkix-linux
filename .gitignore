@@ -1,0 +1,58 @@
+# Build artifacts
+*.img
+*.iso
+vmlinux*
+Module.symvers
+modules.order
+modules.builtin*
+modules.order
+*.mod
+*.ko
+*.o
+*.a
+rootfs/
+build/
+dellkix-iso/
+initramfs*
+BUILD_MANIFEST.json
+SHA256SUMS
+*.tar.*
+
+# Kernel build
+*.cmd
+*.flags
+*.mod.c
+*.symvers
+*.order
+*.builtin*
+.lst
+*.dwo
+
+# CMake/CLion
+CMakeLists.txt.user
+CMakeCache.txt
+CMakeFiles/
+CMakeScripts/
+Testing/
+Makefile
+cmake_install.cmake
+install_manifest.txt
+compile_commands.json
+CTestTestfile.cmake
+_deps/
+CMakeUserPresets.json
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
