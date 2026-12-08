@@ -1,119 +1,107 @@
-# Dellkix: workflow de build e validação de input
+# Dellkix: Build Workflow & Input Validation
 
-Este documento registra o fluxo atual do sistema e o trabalho de integração do
-ambiente gráfico e dos dispositivos de entrada.
+This document describes the current system flow and the integration work for the graphical environment and input devices.
 
-## Configuração do kernel
+## Kernel Configuration
 
-- A configuração mantida é `.config`, para x86_64. O builder exige
-  `CONFIG_64BIT=y` e `CONFIG_X86_64=y`, rejeita `CONFIG_X86_32=y` e também
-  interrompe se `.config` for mais recente que `arch/x86/boot/bzImage`.
-- O builder também exige como built-ins os drivers básicos de input: evdev,
-  teclado AT/i8042/serio, mouse PS/2, devtmpfs, USB HID genérico e ao menos um
-  controlador PCI USB (xHCI/EHCI/OHCI/UHCI). Isso evita empacotar um kernel que
-  dependa de módulos não carregados a tempo no boot; o script valida a
-  configuração sem modificá-la.
-- Antes de executar o builder após alterações de configuração, compile o kernel
-  com `make -j"$(nproc)"`. Não substitua `.config` por
-  `config.dellkix-i386`.
-- O builder encontra o kernel compilado, lê `kernelrelease` e instala os módulos
-  em `rootfs/lib/modules/<release>` quando `CONFIG_MODULES=y`.
+- The maintained configuration is `.config` for x86_64. The builder requires `CONFIG_64BIT=y` and `CONFIG_X86_64=y`, rejects `CONFIG_X86_32=y`, and also aborts if `.config` is newer than `arch/x86/boot/bzImage`.
+- The builder also requires basic input drivers as built-ins: evdev, AT/i8042/serio keyboard, PS/2 mouse, devtmpfs, generic USB HID, and at least one PCI USB controller (xHCI/EHCI/OHCI/UHCI). This avoids packing a kernel that depends on modules not loaded in time at boot; the script validates the configuration without modifying it.
+- Before running the builder after configuration changes, compile the kernel with `make -j"$(nproc)"`. Do not replace `.config` with `config.dellkix-i386`.
+- The builder finds the compiled kernel, reads `kernelrelease`, and installs modules to `rootfs/lib/modules/<release>` when `CONFIG_MODULES=y`.
 
-## Build do sistema
+## System Build
 
-Execute a partir de qualquer diretório usando o caminho do script:
+Run from any directory using the script path:
 
 ```sh
-cd /caminho/para/dellkix-kernel
+cd /path/to/dellkix-linux
 ./build-dellkix
 ```
 
-O script não deve ser iniciado como root. Ele usa `sudo` nas operações que
-precisam preservar ownership e modos de arquivo dentro de `rootfs`. O host
-precisa ter as ferramentas validadas no início do script, incluindo compilador,
-`make`, `git`, `curl`, `cpio`, `gzip`, `depmod`, `udevadm`, `systemd-udevd`,
-`grub-mkrescue`, além de Meson/Ninja para componentes gráficos.
+The script must not be started as root. It uses `sudo` for operations that need to preserve ownership and file modes inside `rootfs`. The host must have the tools validated at the start of the script, including compiler, `make`, `git`, `curl`, `cpio`, `gzip`, `depmod`, `udevadm`, `systemd-udevd`, `grub-mkrescue`, plus Meson/Ninja for graphical components.
 
-As etapas automatizadas são:
+### Build Modes
 
-1. Verifica as ferramentas, a arquitetura do `.config` e a existência de
-   `bzImage` atualizado.
-2. Confere o SHA-256 do BusyBox 1.36.1, aplica o ajuste de ncurses, configura e
-   compila o BusyBox estático.
-3. Compila ou instala as dependências do sistema: ncurses, OpenRC, OpenDoas e
-   htop estático, além dos componentes auxiliares configurados no script.
-4. Recria `rootfs`, instala o runtime básico, OpenRC, login/getty, doas,
-   configuração de sysctl e usuário `operator`.
-5. Instala Xorg, `modesetting`, o driver Xorg `libinput`, XKB, JWM, `xinit`,
-   `startx`, fontes e bibliotecas compartilhadas necessárias.
-6. Instala `udevadm` e `systemd-udevd`, suas dependências ELF, os quirks de
-   `/usr/share/libinput`, a regra
-   `60-dellkix-input.rules` e o serviço OpenRC `udev` habilitado em
-   `sysinit`. O serviço inicia o daemon, espera o ping, dispara eventos `input`
-   e aguarda o processamento.
-7. Valida a presença do runtime gráfico e dos componentes de udev, normaliza
-   ownership/permissões, instala os módulos do kernel quando aplicável e gera
-   `initramfs.img` em formato `newc` comprimido com gzip.
-8. Atualiza os arquivos de boot em `dellkix-iso/boot` e gera a configuração do
-   GRUB. Ao final, pergunta se deve gerar `dellkix.iso`; responda `s` para
-   construí-la.
+| Mode | Command | Credentials | doas Policy | Use Case |
+|---|---|---|---|---|
+| **Secure (default)** | `./build-dellkix` | `root` locked, `operator` random | `permit persist :wheel as root` (requires root password) | Development, testing |
+| **Demo** | `DEMO=1 ./build-dellkix` | `root`/`root`, `operator`/`dellkix` | `permit operator as root` (no password) | Isolated demos only |
 
-Arquivos de saída principais:
+In secure mode, a random password for `operator` is generated and displayed once at the end of the build. In demo mode, fixed credentials are used and all banners/GRUB entries show `⚠️ DEMO ONLY — NOT SECURE`.
 
-- `arch/x86/boot/bzImage`: kernel compilado.
-- `rootfs/`: sistema de arquivos usado como origem do initramfs.
-- `initramfs.img`: initramfs produzido pelo builder.
-- `dellkix-iso/boot/{bzImage,initramfs.img}`: arquivos usados pela ISO.
-- `dellkix.iso`: mídia inicializável gerada por `grub-mkrescue`.
+### Automated Steps
 
-## Login e sessão gráfica
+1. Validates tools, `.config` architecture, and existence of up-to-date `bzImage`.
+2. Verifies BusyBox 1.36.1 SHA-256, applies ncurses compatibility patch, configures and compiles static BusyBox (with `loadkeys`/`dumpkeys` enabled).
+3. Compiles or installs system dependencies: ncurses, OpenRC (tag 0.64.4), OpenDoas, static htop, plus auxiliary components.
+4. Recreates `rootfs`, installs basic runtime, OpenRC, login/getty, doas, sysctl config, and `operator` user.
+5. Installs Xorg, `modesetting` driver, Xorg `libinput` driver, XKB, JWM, `xinit`, `startx`, fonts, and required shared libraries.
+6. Installs `udevadm` and `systemd-udevd`, their ELF dependencies, `/usr/share/libinput` quirks, the `60-dellkix-input.rules` rule, and the OpenRC `udev` service enabled in `sysinit`. The service starts the daemon, waits for ping, triggers `input` events, and waits for processing.
+7. Validates graphical runtime and udev components presence, normalizes ownership/permissions, installs kernel modules when applicable, and generates `initramfs.img` in `newc` format compressed with gzip.
+8. Updates boot files in `dellkix-iso/boot` and generates GRUB configuration. At the end, prompts to generate `dellkix.iso`; answer `y` to build it.
 
-O login padrão para testes é `operator` / `dellkix`. O usuário pode elevar
-privilégios na ISO com `doas`, por exemplo `doas id`; quando solicitado, a senha
-é a mesma do login. Para iniciar a sessão gráfica manualmente, execute
-`startx`. A sessão configurada inicia o JWM.
+### Main Output Artifacts
 
-## Input no Xorg/JWM
+- `arch/x86/boot/bzImage`: compiled kernel.
+- `rootfs/`: filesystem used as initramfs source.
+- `initramfs.img`: initramfs produced by the builder.
+- `dellkix-iso/boot/{bzImage,initramfs.img}`: files used by the ISO.
+- `dellkix.iso`: bootable media generated by `grub-mkrescue`.
+- `SHA256SUMS`: checksums for all three artifacts.
+- `BUILD_MANIFEST.json`: kernel release, component commits, build metadata.
 
-O Xorg precisa de três partes funcionando em conjunto:
+## Login & Graphical Session
 
-1. O kernel cria dispositivos evdev em `/dev/input/event*`.
-2. `systemd-udevd` processa os eventos e a regra importa `input_id`, permitindo
-   que o backend udev do Xorg identifique teclado e ponteiro. Os quirks do
-   libinput ficam em `/usr/share/libinput`.
-3. `libinput_drv.so` é carregado pelo Xorg através das classes de dispositivo
-   em `/etc/X11/xorg.conf.d/40-libinput.conf`.
+Default login for testing is `operator` with the password shown at build time (or `dellkix` in `DEMO=1` mode). The user can escalate privileges with `doas`, e.g., `doas id`; when prompted, the password is the same as login (demo) or root password (secure). To start the graphical session manually, run `startx`. The configured session launches JWM.
 
-No log `/var/log/Xorg.0.log`, procure por `LoadModule: "libinput"`,
-`Using input driver 'libinput'` e os dispositivos de teclado e mouse. Para
-provar eventos na sessão, use Alt+F1 para abrir o menu do JWM e mova/click o
-mouse sobre um item ou botão.
+## Input in Xorg/JWM
 
-## Teste da ISO no QEMU
+Xorg requires three parts working together:
 
-Uma execução manual básica é:
+1. The kernel creates evdev devices at `/dev/input/event*`.
+2. `systemd-udevd` processes events and the rule imports `input_id`, allowing Xorg's udev backend to identify keyboard and pointer. libinput quirks are at `/usr/share/libinput`.
+3. `libinput_drv.so` is loaded by Xorg through device classes in `/etc/X11/xorg.conf.d/40-libinput.conf`.
+
+In `/var/log/Xorg.0.log`, look for `LoadModule: "libinput"`, `Using input driver 'libinput'`, and keyboard/mouse devices. To test events in the session, use Alt+F1 to open the JWM menu and move/click the mouse over an item or button.
+
+## QEMU ISO Test
+
+A basic manual run:
 
 ```sh
+# BIOS boot
 qemu-system-x86_64 -m 2048 -smp 2 -cdrom dellkix.iso -boot d
+
+# UEFI boot (requires OVMF)
+qemu-system-x86_64 -m 2048 -smp 2 \
+    -drive if=pflash,format=raw,readonly=on,file=/usr/share/edk2/x64/OVMF_CODE.fd \
+    -drive if=pflash,format=raw,file=/tmp/OVMF_VARS.fd \
+    -cdrom dellkix.iso -boot d
 ```
 
-No QEMU, faça login como `operator`, rode `startx`, confirme o menu com Alt+F1
-e teste movimento e clique do mouse. Os dispositivos apresentados por esse
-teste são os modelos virtuais PS/2 do QEMU; o teste não substitui validação em
-hardware físico.
+In QEMU, log in as `operator`, run `startx`, confirm the menu with Alt+F1, and test mouse movement and click. The devices presented are QEMU's virtual PS/2 models; this does not replace validation on physical hardware.
 
-## Histórico de validação e estado desta execução
+## Smoke Test Checklist (CI)
 
-Na validação QEMU desta rodada, a ISO em `dellkix.iso` iniciou o OpenRC,
-registrou o início do `systemd-udevd` e completou `Discovering input devices
-[ok]`. O login `operator` / `dellkix` funcionou, `doas id` retornou
-`uid=0(root) gid=0(root) groups=0(root)` e `startx` abriu o JWM. Alt+F1 abriu
-o menu do JWM; movimento do mouse ativou hover/submenu e um clique fora fechou
-o menu. No VT de console, a consulta `doas grep libinput /var/log/Xorg.0.log`
-confirmou `LoadModule: "libinput"`, carregamento de
-`/usr/lib/xorg/modules/input/libinput_drv.so` e uso do driver para `AT
-Translated Set 2 keyboard` e `ImExPS/2 Generic Explorer Mouse`.
+Automated validation should verify:
 
-O boot também mostrou falhas de `loadkeys` e `dumpkeys` no serviço de keymap
-do OpenRC; apesar delas, o getty, login e teclado no Xorg funcionaram. O mouse
-foi testado como dispositivo PS/2 emulado pelo QEMU, não em hardware físico.
+- [ ] Boot OpenRC path reaches login prompt
+- [ ] Boot fallback (`rdinit=/init`) reaches login prompt
+- [ ] `operator` login works (password from build output)
+- [ ] `doas id` behaves correctly per mode (prompts for root pw in secure, no prompt in demo)
+- [ ] `startx` launches JWM successfully
+- [ ] Alt+F1 opens JWM menu, mouse hover/click works
+- [ ] `/var/log/Xorg.0.log` shows `LoadModule: "libinput"` and input devices
+- [ ] `SHA256SUMS` matches generated artifacts
+- [ ] No world-writable files in rootfs
+- [ ] Only `doas` and `Xorg` have setuid bit
+
+## Validation History
+
+In the latest QEMU validation, the ISO at `dellkix.iso` booted OpenRC, started `systemd-udevd`, completed `Discovering input devices [ok]`. The `operator` login worked, `doas id` returned `uid=0(root) gid=0(root) groups=0(root)` (demo mode), and `startx` launched JWM. Alt+F1 opened the JWM menu; mouse movement activated hover/submenu and a click outside closed the menu. On the console VT, `doas grep libinput /var/log/Xorg.0.log` confirmed `LoadModule: "libinput"`, loading of `/usr/lib/xorg/modules/input/libinput_drv.so`, and driver usage for `AT Translated Set 2 keyboard` and `ImExPS/2 Generic Explorer Mouse`.
+
+The boot previously showed `loadkeys` and `dumpkeys` failures in the OpenRC keymap service; these are now resolved by enabling `CONFIG_LOADKMAP` and `CONFIG_DUMPKMAP` in BusyBox. The `local` service runlevel ordering bug (duplicate in `boot/` and `default/`) has been fixed by moving the fix after OpenRC staging copy.
+
+---
+
+*Last updated: 2026-12-08 (build script with DEMO flag, pinned deps, local runlevel fix, loadkeys/dumpkeys enabled)*
