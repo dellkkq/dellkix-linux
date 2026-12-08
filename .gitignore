@@ -56,3 +56,7 @@ CMakeUserPresets.json
 *.bak
 *.orig
 *.rej
+
+# Local analysis docs (not for GitHub)
+ANALISE-*.md
+PLANO-ACAO-*.md
