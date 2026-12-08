@@ -284,7 +284,7 @@ fi
 KERNEL_RELEASE="$(make -s -C "$PROJECT_DIR" kernelrelease)"
 
 # ------------------------------------------------------------
-# Função para clonar/buscar repositório git em commit fixado + verificação SHA-256
+# Função para clonar/buscar repositório git em commit/tag fixado + verificação SHA-256
 # ------------------------------------------------------------
 fetch_git_pinned() {
     local repo="$1" dest="$2" commit="$3" sha256="$4"
@@ -292,7 +292,9 @@ fetch_git_pinned() {
         git clone "$repo" "$dest"
     fi
     cd "$dest"
-    git fetch origin "$commit" 2>/dev/null || git fetch origin
+    # Fetch tags explicitly (needed for tag names like v6.8.2)
+    git fetch origin --tags 2>/dev/null || git fetch origin
+    # Checkout the commit/tag in detached HEAD mode
     git checkout --detach "$commit"
     if [[ "$sha256" != "SKIP" ]]; then
         local tarball="/tmp/$(basename "$dest")-$commit.tar.gz"
