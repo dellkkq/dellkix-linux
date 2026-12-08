@@ -46,8 +46,8 @@ BUSYBOX_URL="https://www.busybox.net/downloads/${BUSYBOX_ARCHIVE}"
 BUSYBOX_SHA256="b8cc24c9574d809e7279c3be349795c5d5ceb6fdf19ca709f80cde50e47de314"
 
 LIBXCRYPT_REPO="https://github.com/besser82/libxcrypt.git"
-LIBXCRYPT_COMMIT="174c24d3f2c5d8e9f0a1b2c3d4e5f6a7b8c9d0e"
-LIBXCRYPT_SHA256="SKIP"  # Preencher após primeiro build com: git archive --format=tar.gz --prefix=libxcrypt-/ $LIBXCRYPT_COMMIT | sha256sum
+LIBXCRYPT_COMMIT="v4.5.2"
+LIBXCRYPT_SHA256="SKIP"
 
 LIBXCRYPT_SRC="$PROJECT_DIR/build/libxcrypt/src"
 
@@ -56,7 +56,7 @@ LIBXCRYPT_PREFIX="$PROJECT_DIR/build/deps/libxcrypt"
 LIBCRYPT_A="$LIBXCRYPT_PREFIX/lib/libcrypt.a"
 
 DOAS_REPO="https://github.com/Duncaen/OpenDoas.git"
-DOAS_COMMIT="b96106b3f2c5d8e9f0a1b2c3d4e5f6a7b8c9d0e"
+DOAS_COMMIT="v6.8.2"
 DOAS_SHA256="SKIP"
 
 DOAS_SRC="$PROJECT_DIR/build/opendoas/src"
@@ -78,7 +78,7 @@ BUSYBOX="$BUSYBOX_SRC/busybox"
 BUSYBOX_ARCHIVE_PATH="$SOURCES/$BUSYBOX_ARCHIVE"
 
 LIBCAP_REPO="https://git.kernel.org/pub/scm/libs/libcap/libcap.git"
-LIBCAP_COMMIT="8cab2423f2c5d8e9f0a1b2c3d4e5f6a7b8c9d0e"
+LIBCAP_COMMIT="8cab242"
 LIBCAP_SHA256="SKIP"
 
 LIBCAP_SRC="$PROJECT_DIR/build/deps/libcap/src"
