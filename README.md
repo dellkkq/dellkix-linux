@@ -62,6 +62,15 @@ All AI-generated code was reviewed, tested, and adapted by the project maintaine
 
 See [SECURITY.md](SECURITY.md) for the threat model and hardening status.
 
+## 🔐 User Passwords — Senhas do Usuário
+
+- **Cada build gera uma senha diferente.** A senha do usuário `operator` é gerada aleatoriamente durante o build (até 8 dígitos decimais) e exibida apenas uma vez após a criação da ISO: **"ISO criada com sucesso!" / "ISO created successfully!"**. Anote-a imediatamente, pois não será mostrada novamente.
+- **No modo DEMO (`DEMO=1`)**, as credenciais são fixas: `root`/`root` e `operator`/`dellkix`. Use apenas em ambientes isolados e não confiáveis.
+- **Para releases oficiais**, as senhas geradas durante o build são anotadas nas notas de atualização (release notes) junto com a imagem ISO correspondente.
+- A conta `root` está bloqueada por padrão (sem senha, sem login direto). Use `doas` para escalar privilégios quando necessário.
+
+---
+
 ## 💻 System Requirements — Requisitos do Sistema
 
 ### Para executar o sistema live ISO — To run the live ISO
