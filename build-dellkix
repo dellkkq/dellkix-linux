@@ -2,8 +2,124 @@
 
 set -euo pipefail
 
-echo "==> Dellkix Builder"
+# ============================================================
+# Localização (i18n): português (padrão) e inglês
+# ============================================================
+DELLKIX_LANG="${DELLKIX_LANG:-pt}"
 
+msg() {
+    local key_pt="$1"
+    local key_en="$2"
+    if [[ "$DELLKIX_LANG" == "en" ]]; then
+        echo "$key_en"
+    else
+        echo "$key_pt"
+    fi
+}
+
+msg_info() {
+    local key_pt="$1"
+    local key_en="$2"
+    if [[ "$DELLKIX_LANG" == "en" ]]; then
+        echo "==> $key_en"
+    else
+        echo "==> $key_pt"
+    fi
+}
+
+msg_warn() {
+    local key_pt="$1"
+    local key_en="$2"
+    if [[ "$DELLKIX_LANG" == "en" ]]; then
+        echo "⚠️  $key_en"
+    else
+        echo "⚠️  $key_pt"
+    fi
+}
+
+msg_error() {
+    local key_pt="$1"
+    local key_en="$2"
+    if [[ "$DELLKIX_LANG" == "en" ]]; then
+        echo "ERRO: $key_en" >&2
+    else
+        echo "ERRO: $key_pt" >&2
+    fi
+}
+
+# ------------------------------------------------------------
+
+# Seleção de idioma (antes de qualquer outra saída)
+
+# ------------------------------------------------------------
+
+echo
+echo "======================================"
+echo "  Dellkix Builder - Seleção de Idioma"
+echo "======================================"
+echo
+echo "[1] Português"
+echo "[2] English"
+echo
+read -r -p "$(msg "Idioma: [1/2] " "Language: [1/2] ")" lang_choice
+
+case "$lang_choice" in
+    1)
+        DELLKIX_LANG="pt"
+        ;;
+    2)
+        DELLKIX_LANG="en"
+        ;;
+    *)
+        msg_error "Idioma inválido: '$lang_choice'. Use 1 ou 2." "Invalid language: '$lang_choice'. Use 1 or 2."
+        exit 1
+        ;;
+esac
+
+export DELLKIX_LANG
+
+# ------------------------------------------------------------
+# Textos localizados para arquivos de sistema gerados
+# ------------------------------------------------------------
+
+if [[ "$DELLKIX_LANG" == "en" ]]; then
+    TXT_DEMO_WARNING="⚠️  DEMO ONLY — NOT SECURE  ⚠️"
+    TXT_DEMO_WARNING_PT="⚠️  APENAS DEMO — NÃO SEGURO  ⚠️"
+    TXT_GETTY_DESC="Dellkix getty on "
+    TXT_GETTY_COMMENT="Dellkix: persistent login on "
+    TXT_SYSCTL_EBEGIN="Applying kernel parameters"
+    TXT_SYSCTL_CONF_COMMENT1="Basic kernel settings."
+    TXT_SYSCTL_CONF_COMMENT2="Allows safe reuse of sockets in TIME_WAIT."
+    TXT_SYSCTL_CONF_COMMENT3="Protection against ICMP redirects."
+    TXT_SYSCTL_CONF_COMMENT4="Do not accept IPv4 source routing."
+    TXT_SYSCTL_CONF_COMMENT5="Enable basic SYN flood protection."
+    TXT_FALLBACK_BANNER1="            Dellkix 0.3 (Fallback)"
+    TXT_FALLBACK_DEMO_WARNING="        ⚠️  DEMO ONLY — NOT SECURE  ⚠️"
+    TXT_LOGIN_HELP="Type 'help' for available commands."
+    TXT_LOGIN_SESSION_ENDED="Session ended. Returning to login..."
+    TXT_UDEV_EBEGIN1="Starting udev device manager"
+    TXT_UDEV_EBEGIN2="Discovering input devices"
+else
+    TXT_DEMO_WARNING="⚠️  DEMO ONLY — NOT SECURE  ⚠️"
+    TXT_DEMO_WARNING_PT="⚠️  APENAS DEMO — NÃO SEGURO  ⚠️"
+    TXT_GETTY_DESC="Dellkix getty on "
+    TXT_GETTY_COMMENT="Dellkix: login persistente em "
+    TXT_SYSCTL_EBEGIN="Aplicando parâmetros do kernel"
+    TXT_SYSCTL_CONF_COMMENT1="Configurações básicas do kernel."
+    TXT_SYSCTL_CONF_COMMENT2="Permite reutilizar sockets em TIME_WAIT com segurança."
+    TXT_SYSCTL_CONF_COMMENT3="Proteção contra redirecionamentos ICMP."
+    TXT_SYSCTL_CONF_COMMENT4="Não aceitar source routing IPv4."
+    TXT_SYSCTL_CONF_COMMENT5="Ativar proteção básica contra SYN flood."
+    TXT_FALLBACK_BANNER1="            Dellkix 0.3 (Fallback)"
+    TXT_FALLBACK_DEMO_WARNING="        ⚠️  DEMO ONLY — NOT SECURE  ⚠️"
+    TXT_LOGIN_HELP="Type 'help' for available commands."
+    TXT_LOGIN_SESSION_ENDED="Sessão encerrada. Voltando para o login..."
+    TXT_UDEV_EBEGIN1="Iniciando gerenciador de dispositivos udev"
+    TXT_UDEV_EBEGIN2="Descobrindo dispositivos de entrada"
+fi
+
+echo
+msg_info "Dellkix Builder" "Dellkix Builder"
 echo
 
 # ============================================================
@@ -30,6 +146,48 @@ GRUB_CFG="$ISO_BOOT/grub/grub.cfg"
 XORG_STAGE="$PROJECT_DIR/build/gui/stage/xorg"
 
 JWM_STAGE="$PROJECT_DIR/build/gui/stage/jwm"
+
+# ------------------------------------------------------------
+
+# Aplicativos gráficos (X11 nativos leves)
+
+# ------------------------------------------------------------
+
+XTERM_VERSION="387"
+
+XTERM_ARCHIVE="xterm-${XTERM_VERSION}.tgz"
+
+XTERM_URL="https://invisible-mirror.net/archives/xterm/${XTERM_ARCHIVE}"
+
+XTERM_SHA256="SKIP"
+
+XTERM_SRC="$PROJECT_DIR/build/gui/src/xterm"
+
+XTERM_PREFIX="$GUI_PREFIX"
+
+XCALC_VERSION="1.0.6"
+
+XCALC_ARCHIVE="xcalc-${XCALC_VERSION}.tar.gz"
+
+XCALC_URL="https://xorg.freedesktop.org/archive/individual/app/${XCALC_ARCHIVE}"
+
+XCALC_SHA256="SKIP"
+
+XCALC_SRC="$PROJECT_DIR/build/gui/src/xcalc"
+
+XCALC_PREFIX="$GUI_PREFIX"
+
+XCLOCK_VERSION="1.1.1"
+
+XCLOCK_ARCHIVE="xclock-${XCLOCK_VERSION}.tar.gz"
+
+XCLOCK_URL="https://xorg.freedesktop.org/archive/individual/app/${XCLOCK_ARCHIVE}"
+
+XCLOCK_SHA256="SKIP"
+
+XCLOCK_SRC="$PROJECT_DIR/build/gui/src/xclock"
+
+XCLOCK_PREFIX="$GUI_PREFIX"
 
 # ------------------------------------------------------------
 
@@ -121,7 +279,7 @@ BUILD_JOBS="${BUILD_JOBS:-${JOBS:-2}}"
 
 if [[ ! "$BUILD_JOBS" =~ ^[1-9][0-9]*$ ]]; then
 
-    echo "ERRO: BUILD_JOBS/JOBS precisa ser um inteiro positivo; recebido: $BUILD_JOBS" >&2
+    msg_error "BUILD_JOBS/JOBS precisa ser um inteiro positivo; recebido: $BUILD_JOBS" "BUILD_JOBS/JOBS must be a positive integer; received: $BUILD_JOBS"
 
     exit 1
 
@@ -132,8 +290,8 @@ fi
 # ------------------------------------------------------------
 DEMO="${DEMO:-0}"
 if [[ "$DEMO" == "1" ]]; then
-    echo "⚠️  MODO DEMO ATIVO — CREDENCIAIS FIXAS E POLÍTICAS PERMISSIVAS"
-    echo "⚠️  NÃO USE EM PRODUÇÃO NEM REDES NÃO CONFIÁVEIS"
+    msg_warn "MODO DEMO ATIVO — CREDENCIAIS FIXAS E POLÍTICAS PERMISSIVAS"
+    msg_warn "NÃO USE EM PRODUÇÃO NEM REDES NÃO CONFIÁVEIS"
 fi
 
 # ------------------------------------------------------------
@@ -168,9 +326,8 @@ XORG_PREFIX="$GUI_PREFIX"
 
 if [[ $EUID -eq 0 ]]; then
 
-    echo "Não rode este script como root."
-
-    echo "Ele só precisa de sudo quando necessário."
+    msg_error "Não rode este script como root." "Do not run this script as root."
+    msg_info "Ele só precisa de sudo quando necessário." "It only needs sudo when necessary."
 
     exit 1
 
@@ -182,7 +339,7 @@ for tool in curl sha256sum tar git make gcc install sudo grep sed find stat \
 
     if ! command -v "$tool" >/dev/null 2>&1; then
 
-        echo "ERRO: ferramenta obrigatória não encontrada no PATH: $tool" >&2
+        msg_error "Ferramenta obrigatória não encontrada no PATH: $tool" "Required tool not found in PATH: $tool"
 
         exit 1
 
@@ -197,15 +354,15 @@ if [[ -z "$UDEVD_BIN" && -x /usr/lib/systemd/systemd-udevd ]]; then
 fi
 
 if [[ -z "$UDEVD_BIN" || ! -x "$UDEVD_BIN" ]]; then
-    echo "ERRO: systemd-udevd não foi encontrado no host." >&2
+    msg_error "systemd-udevd não foi encontrado no host." "systemd-udevd not found on host."
     exit 1
 fi
 
 if [[ ! -f "$KERNEL_IMAGE" ]]; then
 
-    echo "ERRO: kernel do projeto não encontrado: $KERNEL_IMAGE" >&2
+    msg_error "kernel do projeto não encontrado: $KERNEL_IMAGE" "project kernel not found: $KERNEL_IMAGE"
 
-    echo "Compile o kernel antes de executar o builder." >&2
+    msg_error "Compile o kernel antes de executar o builder." "Compile the kernel before running the builder."
 
     exit 1
 
@@ -216,7 +373,7 @@ if [[ ! -f "$PROJECT_DIR/.config" ]] ||
     ! grep -qx 'CONFIG_X86_64=y' "$PROJECT_DIR/.config" ||
     grep -qx 'CONFIG_X86_32=y' "$PROJECT_DIR/.config"; then
 
-    echo "ERRO: .config precisa descrever um kernel x86_64 (64BIT=y, X86_64=y)." >&2
+    msg_error ".config precisa descrever um kernel x86_64 (64BIT=y, X86_64=y)." ".config must describe an x86_64 kernel (64BIT=y, X86_64=y)."
 
     exit 1
 
@@ -267,15 +424,15 @@ if [[ "$usb_controller_enabled" != true ]]; then
 fi
 
 if ((${#missing_input_options[@]})); then
-    echo "ERRO: .config não habilita todos os drivers básicos de input como built-ins:" >&2
+    msg_error ".config não habilita todos os drivers básicos de input como built-ins:" ".config does not enable all basic input drivers as built-ins:"
     printf '  - %s\n' "${missing_input_options[@]}" >&2
-    echo "Ative essas opções no kernel e recompile-o antes de gerar a ISO." >&2
+    msg_error "Ative essas opções no kernel e recompile-o antes de gerar a ISO." "Enable these options in the kernel and recompile before generating the ISO."
     exit 1
 fi
 
 if [[ "$PROJECT_DIR/.config" -nt "$KERNEL_IMAGE" ]]; then
 
-    echo "ERRO: .config é mais recente que bzImage; recompile o kernel antes do build." >&2
+    msg_error ".config é mais recente que bzImage; recompile o kernel antes do build." ".config is newer than bzImage; recompile the kernel before building."
 
     exit 1
 
@@ -313,31 +470,17 @@ mkdir -p "$SOURCES" "$BUILD_DIR"
 
 if [[ ! -f "$BUSYBOX_ARCHIVE_PATH" ]]; then
 
-    echo "==> Baixando BusyBox $BUSYBOX_VERSION..."
+    msg_info "Baixando BusyBox $BUSYBOX_VERSION..." "Downloading BusyBox $BUSYBOX_VERSION..."
 
     curl -fL --retry 3 "$BUSYBOX_URL" \
         -o "$BUSYBOX_ARCHIVE_PATH"
 
 fi
 
-echo "==> Verificando checksum do BusyBox..."
+msg_info "Verificando checksum do BusyBox..." "Verifying BusyBox checksum..."
 
 printf '%s  %s\n' "$BUSYBOX_SHA256" "$BUSYBOX_ARCHIVE_PATH" |
     sha256sum --check -
-
-if [[ ! -f "$BUSYBOX_SRC/Makefile" ]]; then
-
-    echo "==> Extraindo código-fonte..."
-
-    rm -rf "$BUSYBOX_SRC"
-
-    mkdir -p "$BUSYBOX_SRC"
-
-    tar -xjf "$BUSYBOX_ARCHIVE_PATH" \
-        --strip-components=1 \
-        -C "$BUSYBOX_SRC"
-
-fi
 
 # ------------------------------------------------------------
 
@@ -345,7 +488,7 @@ fi
 
 # ------------------------------------------------------------
 
-echo "==> Aplicando patch do teste ncurses..."
+msg_info "Aplicando patch do teste ncurses..." "Applying ncurses test patch..."
 
 NCURSES_CHECK="$BUSYBOX_SRC/scripts/kconfig/lxdialog/check-lxdialog.sh"
 
@@ -356,13 +499,22 @@ if grep -Fq 'main() {}' "$NCURSES_CHECK"; then
 
 elif ! grep -Fq 'int main(void) { return 0; }' "$NCURSES_CHECK"; then
 
-    echo "ERRO: não foi possível identificar o teste ncurses esperado."
+    msg_error "não foi possível identificar o teste ncurses esperado." "could not identify the expected ncurses test."
 
     exit 1
 
 fi
 
-echo "==> Configurando BusyBox..."
+msg_info "Configurando BusyBox..." "Configuring BusyBox..."
+
+# Garante build limpo para pegar mudanças de config (ex: CTTYHACK)
+rm -rf "$BUSYBOX_SRC"
+
+mkdir -p "$BUSYBOX_SRC"
+
+tar -xjf "$BUSYBOX_ARCHIVE_PATH" \
+    --strip-components=1 \
+    -C "$BUSYBOX_SRC"
 
 cd "$BUSYBOX_SRC"
 
@@ -422,9 +574,26 @@ set_config CONFIG_GETTY y
 set_config CONFIG_LOADKMAP y
 set_config CONFIG_DUMPKMAP y
 
-# Atualiza dependências e normaliza a configuração.
+# Necessário para /bin/cttyhack no /init fallback
+set_config CONFIG_CTTYHACK y
 
+# CTTYHACK depende de FEATURE_SUID (Kconfig: depends on FEATURE_SUID).
+# Garante que a dependência permaneça ativa após make oldconfig.
+set_config CONFIG_FEATURE_SUID y
+
+# Atualiza dependências e normaliza a configuração.
+# Log do que o oldconfig decide sobre CTTYHACK e FEATURE_SUID.
+msg_info "Executando make oldconfig (resolvendo dependências)..." "Running make oldconfig (resolving dependencies)..."
 make oldconfig </dev/null
+
+# Verificação explícita pós-oldconfig: CTTYHACK, LOGIN e suas dependências devem permanecer ativos
+for symbol in CONFIG_CTTYHACK CONFIG_FEATURE_SUID CONFIG_LOGIN; do
+    if ! grep -qx "${symbol}=y" .config; then
+        msg_error "${symbol} foi desabilitado pelo make oldconfig!" "${symbol} was disabled by make oldconfig!"
+        msg_error "Verifique dependências no Kconfig do BusyBox." "Check dependencies in the BusyBox Kconfig."
+        exit 1
+    fi
+done
 
 # Impede uma compilação aparentemente bem-sucedida sem SHA.
 
@@ -436,13 +605,14 @@ for symbol in \
     CONFIG_USE_BB_CRYPT_SHA \
     CONFIG_GETTY \
     CONFIG_LOADKMAP \
-    CONFIG_DUMPKMAP; do
+    CONFIG_DUMPKMAP \
+    CONFIG_CTTYHACK; do
 
     if ! grep -qx "${symbol}=y" .config; then
 
-        echo "ERRO: ${symbol} não está habilitado."
+        msg_error "${symbol} não está habilitado." "${symbol} is not enabled."
 
-        echo "Revise as opções do BusyBox $BUSYBOX_VERSION."
+        msg_error "Revise as opções do BusyBox $BUSYBOX_VERSION." "Review BusyBox $BUSYBOX_VERSION options."
 
         exit 1
 
@@ -454,23 +624,25 @@ done
 
 cp .config "$BUSYBOX_CONFIG"
 
-echo "==> Compilando BusyBox..."
+msg_info "Compilando BusyBox..." "Compiling BusyBox..."
+
+make clean >/dev/null 2>&1 || true
 
 make -j"$BUILD_JOBS"
 
-echo "==> Validando o binário..."
+msg_info "Validando o binário..." "Validating the binary..."
 
 if [[ ! -x "$BUSYBOX" ]]; then
 
-    echo "ERRO: binário inexistente ou não executável: $BUSYBOX" >&2
+    msg_error "binário inexistente ou não executável: $BUSYBOX" "binary does not exist or is not executable: $BUSYBOX"
 
     exit 1
 
 fi
 
-if ! "$BUSYBOX" --list >"$BUILD_DIR/applets.txt"; then
+if ! "$BUSYBOX" --list | tr -d '\r' >"$BUILD_DIR/applets.txt"; then
 
-    echo "ERRO: BusyBox não conseguiu listar os applets." >&2
+    msg_error "BusyBox não conseguiu listar os applets." "BusyBox could not list applets."
 
     exit 1
 
@@ -478,9 +650,9 @@ fi
 
 for applet in login ash setsid cttyhack getty; do
 
-    if ! grep -qx "$applet" "$BUILD_DIR/applets.txt"; then
+    if ! grep -qxF "$applet" "$BUILD_DIR/applets.txt"; then
 
-        echo "ERRO: applet obrigatório ausente: $applet" >&2
+        msg_error "applet obrigatório ausente: $applet" "required applet missing: $applet"
 
         exit 1
 
@@ -490,27 +662,27 @@ done
 
 if readelf -l "$BUSYBOX" 2>/dev/null | grep -q 'INTERP'; then
 
-    echo "ERRO: BusyBox dinâmico, possui interpretador ELF." >&2
+    msg_error "BusyBox dinâmico, possui interpretador ELF." "BusyBox is dynamic, has ELF interpreter."
 
     exit 1
 
 else
 
-    echo "==> BusyBox estático confirmado."
+    msg_info "BusyBox estático confirmado." "Static BusyBox confirmed."
 
 fi
 
 cd "$PROJECT_DIR"
 
-echo "==> BusyBox próprio pronto: $BUSYBOX"
+msg_info "BusyBox próprio pronto: $BUSYBOX" "Own BusyBox ready: $BUSYBOX"
 
-echo "==> Configuração salva em: $BUSYBOX_CONFIG"
+msg_info "Configuração salva em: $BUSYBOX_CONFIG" "Configuration saved at: $BUSYBOX_CONFIG"
 
 echo
 
 build_ncurses() {
 
-    echo "==> Preparando ncurses ${NCURSES_VERSION}..."
+    msg_info "Preparando ncurses ${NCURSES_VERSION}..." "Preparing ncurses ${NCURSES_VERSION}..."
 
     mkdir -p "$SOURCES" "$NCURSES_SRC_DIR"
 
@@ -551,7 +723,7 @@ build_ncurses() {
 
     [[ -f "$NCURSES_PREFIX/lib/libncursesw.a" ]] || {
 
-        echo "ERRO: libncursesw.a não foi gerada." >&2
+        msg_error "libncursesw.a não foi gerada." "libncursesw.a was not generated."
 
         return 1
 
@@ -559,7 +731,7 @@ build_ncurses() {
 
     [[ -f "$NCURSES_PREFIX/lib/libtinfow.a" ]] || {
 
-        echo "ERRO: libtinfow.a não foi gerada." >&2
+        msg_error "libtinfow.a não foi gerada." "libtinfow.a was not generated."
 
         return 1
 
@@ -567,19 +739,19 @@ build_ncurses() {
 
     [[ -f "$NCURSES_PREFIX/share/terminfo/l/linux" ]] || {
 
-        echo "ERRO: terminfo 'linux' não foi gerado." >&2
+        msg_error "terminfo 'linux' não foi gerado." "terminfo 'linux' was not generated."
 
         return 1
 
     }
 
-    echo "==> ncurses compilado e instalado."
+    msg_info "ncurses compilado e instalado." "ncurses compiled and installed."
 
 }
 
 build_libxcrypt() {
 
-    echo "==> Preparando libxcrypt..."
+    msg_info "Preparando libxcrypt..." "Preparing libxcrypt..."
 
     mkdir -p "$(dirname "$LIBXCRYPT_SRC")"
 
@@ -589,30 +761,50 @@ build_libxcrypt() {
 
     cd "$LIBXCRYPT_SRC"
 
-    echo "==> Gerando scripts de configuração..."
+    # Patch GCC 16+ const qualifier issues in libxcrypt source files
+    msg_info "Applying GCC 16+ const qualifier patches..." "Applying GCC 16+ const qualifier patches..."
+    
+    # crypt-gost-yescrypt.c: fix hptr declaration and casts
+    # Match ONLY the original: "char *hptr =" (without leading const)
+    if grep -q '^ *char \*hptr = strchr ((const char \*) intbuf->retval + 3' lib/crypt-gost-yescrypt.c 2>/dev/null; then
+        sed -i 's/^ *char \*hptr = strchr ((const char \*) intbuf->retval + 3/const char *hptr = strchr ((const char *) intbuf->retval + 3/' lib/crypt-gost-yescrypt.c
+        # Fix casts of hptr to uint8_t* (keep const)
+        sed -i 's/(uint8_t \*) hptr/(const uint8_t *) hptr/g' lib/crypt-gost-yescrypt.c
+        msg_info "Patch applied: fixed const qualifier in crypt-gost-yescrypt.c" "Patch applied: fixed const qualifier in crypt-gost-yescrypt.c"
+    fi
+    
+    # crypt-sm3-yescrypt.c: same issue
+    # Match ONLY the original: "char *hptr =" (without leading const)
+    if grep -q '^ *char \*hptr = strchr ((const char \*) intbuf->retval + 3' lib/crypt-sm3-yescrypt.c 2>/dev/null; then
+        sed -i 's/^ *char \*hptr = strchr ((const char \*) intbuf->retval + 3/const char *hptr = strchr ((const char *) intbuf->retval + 3/' lib/crypt-sm3-yescrypt.c
+        msg_info "Patch applied: fixed const qualifier in crypt-sm3-yescrypt.c" "Patch applied: fixed const qualifier in crypt-sm3-yescrypt.c"
+    fi
+
+    msg_info "Gerando scripts de configuração..." "Generating configuration scripts..."
 
     ./autogen.sh
 
-    echo "==> Configurando libxcrypt estática..."
+    msg_info "Configurando libxcrypt estática..." "Configuring static libxcrypt..."
 
     ./configure \
         --prefix="$LIBXCRYPT_PREFIX" \
         --libdir="$LIBXCRYPT_PREFIX/lib" \
         --disable-shared \
         --enable-static \
-        --disable-valgrind
+        --disable-valgrind \
+        CFLAGS="-Wno-error=cast-qual -Wno-error=discarded-qualifiers"
 
-    echo "==> Compilando libxcrypt..."
+    msg_info "Compilando libxcrypt..." "Compiling libxcrypt..."
 
     make -j"$BUILD_JOBS"
 
-    echo "==> Instalando libxcrypt na árvore de build..."
+    msg_info "Instalando libxcrypt na árvore de build..." "Installing libxcrypt in build tree..."
 
     make install
 
     if [[ ! -f "$LIBCRYPT_A" ]]; then
 
-        echo "ERRO: libcrypt.a não foi gerada." >&2
+        msg_error "libcrypt.a não foi gerada." "libcrypt.a was not generated."
 
         find "$LIBXCRYPT_SRC" "$LIBXCRYPT_PREFIX" \
             -name 'libcrypt.a' -print
@@ -621,13 +813,13 @@ build_libxcrypt() {
 
     fi
 
-    echo "==> Biblioteca estática disponível: $LIBCRYPT_A"
+    msg_info "Biblioteca estática disponível: $LIBCRYPT_A" "Static library available: $LIBCRYPT_A"
 
 }
 
 build_doas() {
 
-    echo "==> Preparando OpenDoas..."
+    msg_info "Preparando OpenDoas..." "Preparing OpenDoas..."
 
     mkdir -p "$(dirname "$DOAS_SRC")"
 
@@ -637,7 +829,7 @@ build_doas() {
 
     cd "$DOAS_SRC"
 
-    echo "==> Configurando OpenDoas..."
+    msg_info "Configurando OpenDoas..." "Configuring OpenDoas..."
 
     CPPFLAGS="-I$LIBXCRYPT_PREFIX/include" \
         LDFLAGS="-L$LIBXCRYPT_PREFIX/lib" \
@@ -649,14 +841,14 @@ build_doas() {
         --with-shadow \
         --enable-static
 
-    echo "==> Compilando OpenDoas..."
+    msg_info "Compilando OpenDoas..." "Compiling OpenDoas..."
 
     make -j"$BUILD_JOBS" \
         LDFLAGS="-L$LIBXCRYPT_PREFIX/lib"
 
     if [[ ! -x "$DOAS_BIN" ]]; then
 
-        echo "ERRO: binário doas ausente ou não executável." >&2
+        msg_error "binário doas ausente ou não executável." "doas binary missing or not executable."
 
         exit 1
 
@@ -664,25 +856,25 @@ build_doas() {
 
     if readelf -l "$DOAS_BIN" 2>/dev/null | grep -q 'INTERP'; then
 
-        echo "ERRO: doas não está estaticamente ligado." >&2
+        msg_error "doas não está estaticamente ligado." "doas is not statically linked."
 
         exit 1
 
     fi
 
-    echo "==> OpenDoas compilado e validado."
+    msg_info "OpenDoas compilado e validado." "OpenDoas compiled and validated."
 
 }
 
 build_libcap() {
 
-    echo "==> Preparando libcap estática..."
+    msg_info "Preparando libcap estática..." "Preparing static libcap..."
 
     mkdir -p "$(dirname "$LIBCAP_SRC")" "$LIBCAP_PREFIX"
 
     fetch_git_pinned "$LIBCAP_REPO" "$LIBCAP_SRC" "$LIBCAP_COMMIT" "$LIBCAP_SHA256"
 
-    echo "==> Compilando libcap.a..."
+    msg_info "Compilando libcap.a..." "Compiling libcap.a..."
 
     make -C "$LIBCAP_SRC/libcap" \
         -j"$BUILD_JOBS" \
@@ -690,7 +882,7 @@ build_libcap() {
 
     if [[ ! -s "$LIBCAP_SRC/libcap/libcap.a" ]]; then
 
-        echo "ERRO: libcap.a não foi gerada." >&2
+        msg_error "libcap.a não foi gerada." "libcap.a was not generated."
 
         exit 1
 
@@ -732,23 +924,23 @@ Cflags: -I\${includedir}
 
 EOF
 
-    echo "==> Validando libcap estática..."
+    msg_info "Validando libcap estática..." "Validating static libcap..."
 
     if [[ ! -s "$LIBCAP_A" ]]; then
 
-        echo "ERRO: libcap.a ausente no prefixo local." >&2
+        msg_error "libcap.a ausente no prefixo local." "libcap.a missing in local prefix."
 
         exit 1
 
     fi
 
-    echo "==> libcap pronta: $LIBCAP_A"
+    msg_info "libcap pronta: $LIBCAP_A" "libcap ready: $LIBCAP_A"
 
 }
 
 build_openrc() {
 
-    echo "==> Preparando OpenRC..."
+    msg_info "Preparando OpenRC..." "Preparing OpenRC..."
 
     mkdir -p "$(dirname "$OPENRC_SRC")" "$OPENRC_PREFIX"
 
@@ -760,7 +952,7 @@ build_openrc() {
 
     local stage="$OPENRC_PREFIX/stage"
 
-    echo "==> Verificando descoberta da libcap..."
+    msg_info "Verificando descoberta da libcap..." "Checking libcap discovery..."
 
     PKG_CONFIG_PATH="$pkgconfig_dir" \
         pkg-config --modversion libcap
@@ -774,7 +966,7 @@ build_openrc() {
 
     rm -rf "$OPENRC_BUILD"
 
-    echo "==> Configurando OpenRC..."
+    msg_info "Configurando OpenRC..." "Configuring OpenRC..."
 
     (
 
@@ -798,13 +990,13 @@ build_openrc() {
 
     )
 
-    echo "==> Verificando a dependência libcap..."
+    msg_info "Verificando a dependência libcap..." "Checking libcap dependency..."
 
     if grep -Fq '/usr/lib/libcap.so' "$OPENRC_BUILD/build.ninja"; then
 
-        echo "ERRO: OpenRC ainda referencia libcap.so do host." >&2
+        msg_error "OpenRC ainda referencia libcap.so do host." "OpenRC still references libcap.so from host."
 
-        echo "Não iniciaremos a compilação enquanto isso não for corrigido." >&2
+        msg_error "Não iniciaremos a compilação enquanto isso não for corrigido." "We will not start compilation until this is fixed."
 
         exit 1
 
@@ -812,19 +1004,19 @@ build_openrc() {
 
     if ! grep -Fq "$LIBCAP_PREFIX/lib" "$OPENRC_BUILD/build.ninja"; then
 
-        echo "ERRO: o build do OpenRC não referencia o prefixo local da libcap." >&2
+        msg_error "o build do OpenRC não referencia o prefixo local da libcap." "OpenRC build does not reference the local libcap prefix."
 
-        echo "Revise a descoberta da dependência pelo Meson." >&2
+        msg_error "Revise a descoberta da dependência pelo Meson." "Review dependency discovery by Meson."
 
         exit 1
 
     fi
 
-    echo "==> Compilando OpenRC..."
+    msg_info "Compilando OpenRC..." "Compiling OpenRC..."
 
     ninja -C "$OPENRC_BUILD"
 
-    echo "==> Instalando OpenRC em staging..."
+    msg_info "Instalando OpenRC em staging..." "Installing OpenRC in staging..."
 
     rm -rf "$stage"
 
@@ -836,13 +1028,13 @@ build_openrc() {
 
     if [[ -z "$openrc_init" ]]; then
 
-        echo "ERRO: openrc-init não foi encontrado na instalação." >&2
+        msg_error "openrc-init não foi encontrado na instalação." "openrc-init not found in installation."
 
         exit 1
 
     fi
 
-    echo "==> Verificando binários estáticos..."
+    msg_info "Verificando binários estáticos..." "Checking static binaries..."
 
     while IFS= read -r -d '' binary; do
 
@@ -850,7 +1042,7 @@ build_openrc() {
 
             if readelf -l "$binary" 2>/dev/null | grep -q INTERP; then
 
-                echo "ERRO: binário dinâmico: $binary" >&2
+                msg_error "binário dinâmico: $binary" "dynamic binary: $binary"
 
                 exit 1
 
@@ -860,15 +1052,15 @@ build_openrc() {
 
     done < <(find "$stage" -type f -executable -print0)
 
-    echo "==> OpenRC compilado e instalado em staging."
+    msg_info "OpenRC compilado e instalado em staging." "OpenRC compiled and installed in staging."
 
-    echo "==> Staging: $stage"
+    msg_info "Staging: $stage" "Staging: $stage"
 
 }
 
 build_htop_static() {
 
-    echo "==> Preparando htop estático..."
+    msg_info "Preparando htop estático..." "Preparing static htop..."
 
     mkdir -p "$(dirname "$HTOP_SRC")"
 
@@ -886,7 +1078,7 @@ build_htop_static() {
 
     if ! git -C "$HTOP_SRC" cat-file -e "${HTOP_COMMIT}^{commit}" 2>/dev/null; then
 
-        echo "ERRO: commit do htop não encontrado: $HTOP_COMMIT" >&2
+        msg_error "commit do htop não encontrado: $HTOP_COMMIT" "htop commit not found: $HTOP_COMMIT"
 
         exit 1
 
@@ -913,7 +1105,7 @@ build_htop_static() {
 
     if ! file "$HTOP_PREFIX/bin/htop" | grep -q 'statically linked'; then
 
-        echo "ERRO: htop não foi compilado estaticamente." >&2
+        msg_error "htop não foi compilado estaticamente." "htop was not compiled statically."
 
         return 1
 
@@ -921,31 +1113,31 @@ build_htop_static() {
 
     if readelf -d "$HTOP_PREFIX/bin/htop" | grep -q NEEDED; then
 
-        echo "ERRO: htop contém dependências dinâmicas." >&2
+        msg_error "htop contém dependências dinâmicas." "htop contains dynamic dependencies."
 
         return 1
 
     fi
 
-    echo "==> htop estático compilado com sucesso."
+    msg_info "htop estático compilado com sucesso." "Static htop compiled successfully."
 
 }
 
 install_getty_runtime() {
-    echo "==> Configurando getty para tty1, tty2 e tty3..."
+    msg_info "Configurando getty para tty1, tty2 e tty3..." "Configuring getty for tty1, tty2 and tty3..."
 
     local tty service script
 
     [[ -x "$ROOTFS/bin/busybox" ]] || {
-        echo "ERRO: BusyBox ainda não foi instalado no rootfs." >&2
+        msg_error "BusyBox ainda não foi instalado no rootfs." "BusyBox not yet installed in rootfs."
         return 1
     }
     "$ROOTFS/bin/busybox" --list | grep -qx getty || {
-        echo "ERRO: o BusyBox instalado não contém o applet getty." >&2
+        msg_error "o BusyBox instalado não contém o applet getty." "installed BusyBox does not contain the getty applet."
         return 1
     }
     [[ -x "$ROOTFS/sbin/openrc-run" ]] || {
-        echo "ERRO: /sbin/openrc-run não existe no rootfs." >&2
+        msg_error "/sbin/openrc-run não existe no rootfs." "/sbin/openrc-run does not exist in rootfs."
         return 1
     }
 
@@ -956,7 +1148,7 @@ install_getty_runtime() {
         "$ROOTFS/etc/runlevels/default" \
         "$ROOTFS/etc/runlevels/shutdown"
 
-    echo "==> Criando banner e limpeza do console..."
+    msg_info "Criando banner e limpeza do console..." "Creating banner and clearing console..."
 
     sudo install -d -o root -g root -m 0755 \
         "$ROOTFS/etc"
@@ -966,7 +1158,12 @@ install_getty_runtime() {
         sudo tee "$ROOTFS/etc/issue" >/dev/null
 
     if [[ "$DEMO" == "1" ]]; then
-        sudo tee -a "$ROOTFS/etc/issue" >/dev/null <<'EOF'
+        if [[ "$DELLKIX_LANG" == "en" ]]; then
+            DEMO_WARN="$TXT_DEMO_WARNING"
+        else
+            DEMO_WARN="$TXT_DEMO_WARNING_PT"
+        fi
+        sudo tee -a "$ROOTFS/etc/issue" >/dev/null <<EOF
 
    ____       _ _ _    _
   |  _ \  ___| | | | _(_)_  __
@@ -974,9 +1171,9 @@ install_getty_runtime() {
   | |_| |  __/ | |   <| |>  <
   |____/ \___|_|_|_|\_\_/_/\_\
 
-       Dellkix GNU/Linux
+     Dellkix GNU/Linux
 
-       ⚠️  DEMO ONLY — NOT SECURE  ⚠️
+     $DEMO_WARN
 
 EOF
     else
@@ -988,7 +1185,7 @@ EOF
   | |_| |  __/ | |   <| |>  <
   |____/ \___|_|_|_|\_\_/_/\_\
 
-       Dellkix GNU/Linux
+     Dellkix GNU/Linux
 
 EOF
     fi
@@ -1002,7 +1199,7 @@ EOF
 
         sudo tee "$script" >/dev/null <<EOF
 #!/sbin/openrc-run
-# Dellkix: login persistente em $tty.
+# ${TXT_GETTY_COMMENT}$tty.
 description="Dellkix getty on $tty"
 command="/bin/busybox"
 command_args="getty -L -f /etc/issue 115200 $tty vt100"
@@ -1019,7 +1216,7 @@ EOF
         fi
     done
 
-    echo "==> Getty habilitados no runlevel default: tty1, tty2 e tty3."
+    msg_info "Getty habilitados no runlevel default: tty1, tty2 e tty3." "Getty enabled in default runlevel: tty1, tty2 and tty3."
 }
 
 # ------------------------------------------------------------
@@ -1038,13 +1235,19 @@ build_doas
 
 build_htop_static
 
+build_xterm
+
+build_xcalc
+
+build_xclock
+
 # ------------------------------------------------------------
 
 # Limpeza
 
 # ------------------------------------------------------------
 
-echo "==> Limpando rootfs anterior..."
+msg_info "Limpando rootfs anterior..." "Cleaning previous rootfs..."
 
 if [[ -d "$ROOTFS" ]]; then
 
@@ -1060,7 +1263,7 @@ mkdir -p "$ROOTFS"
 
 # ------------------------------------------------------------
 
-echo "==> Criando estrutura..."
+msg_info "Criando estrutura..." "Creating structure..."
 
 mkdir -p \
     "$ROOTFS"/bin \
@@ -1106,13 +1309,13 @@ chmod 0644 "$ROOTFS/etc/fstab"
 
 # ------------------------------------------------------------
 
-echo "==> Instalando OpenDoas no rootfs..."
+msg_info "Instalando OpenDoas no rootfs..." "Installing OpenDoas in rootfs..."
 
 sudo install -D -o root -g root -m 4755 \
     "$DOAS_BIN" \
     "$ROOTFS/usr/bin/doas"
 
-echo "==> Configurando permissões de escalonamento..."
+msg_info "Configurando permissões de escalonamento..." "Configuring escalation permissions..."
 
 if [[ "$DEMO" == "1" ]]; then
     # Modo DEMO: operador pode virar root sem senha (apenas para testes isolados)
@@ -1128,11 +1331,11 @@ sudo chown root:root "$DOAS_CONFIG"
 
 sudo chmod 0400 "$DOAS_CONFIG"
 
-echo "==> Validando integração do OpenDoas..."
+msg_info "Validando integração do OpenDoas..." "Validating OpenDoas integration..."
 
 if [[ "$(stat -c '%u:%g' "$ROOTFS/usr/bin/doas")" != "0:0" ]]; then
 
-    echo "ERRO: doas não pertence a root:root." >&2
+    msg_error "doas não pertence a root:root." "doas does not belong to root:root."
 
     exit 1
 
@@ -1140,7 +1343,7 @@ fi
 
 if [[ "$(stat -c '%a' "$ROOTFS/usr/bin/doas")" != "4755" ]]; then
 
-    echo "ERRO: doas não está com permissões setuid 4755." >&2
+    msg_error "doas não está com permissões setuid 4755." "doas does not have setuid permissions 4755."
 
     exit 1
 
@@ -1148,13 +1351,13 @@ fi
 
 if [[ ! -f "$DOAS_CONFIG" || "$(stat -c '%a' "$DOAS_CONFIG")" != "400" ]]; then
 
-    echo "ERRO: /etc/doas.conf ausente ou com permissões incorretas." >&2
+    msg_error "/etc/doas.conf ausente ou com permissões incorretas." "/etc/doas.conf missing or with incorrect permissions."
 
     exit 1
 
 fi
 
-echo "==> OpenDoas integrado ao rootfs."
+msg_info "OpenDoas integrado ao rootfs." "OpenDoas integrated into rootfs."
 
 # ------------------------------------------------------------
 
@@ -1162,13 +1365,13 @@ echo "==> OpenDoas integrado ao rootfs."
 
 # ------------------------------------------------------------
 
-echo "==> Integrando arquivos do OpenRC à rootfs..."
+msg_info "Integrando arquivos do OpenRC à rootfs..." "Integrating OpenRC files into rootfs..."
 
 OPENRC_STAGE="$OPENRC_PREFIX/stage"
 
 if [[ ! -d "$OPENRC_STAGE/usr" ]]; then
 
-    echo "ERRO: staging do OpenRC não encontrado." >&2
+    msg_error "staging do OpenRC não encontrado." "OpenRC staging not found."
 
     exit 1
 
@@ -1218,12 +1421,12 @@ for tool in openrc-init openrc-run; do
 
 done
 
-echo "==> Arquivos do OpenRC copiados para a rootfs."
+msg_info "Arquivos do OpenRC copiados para a rootfs." "OpenRC files copied to rootfs."
 
-echo "==> O /init atual permanece como fallback."
+msg_info "O /init atual permanece como fallback." "The current /init remains as fallback."
 
 install_sysctl_runtime() {
-    echo "==> Configurando serviço sysctl para BusyBox..."
+    msg_info "Configurando serviço sysctl para BusyBox..." "Configuring BusyBox sysctl service..."
 
     sudo install -d -o root -g root -m 0755 \
         "$ROOTFS/etc/init.d" \
@@ -1240,7 +1443,7 @@ depend() {
 }
 
 start() {
-    ebegin "Aplicando parâmetros do kernel"
+    ebegin "$TXT_SYSCTL_EBEGIN"
 
     if [ ! -r /etc/sysctl.conf ]; then
         eend 0
@@ -1255,29 +1458,30 @@ EOF
     sudo chown root:root "$ROOTFS/etc/init.d/sysctl"
     sudo chmod 0755 "$ROOTFS/etc/init.d/sysctl"
 
-    sudo tee "$ROOTFS/etc/sysctl.conf" >/dev/null <<'EOF'
+    sudo tee "$ROOTFS/etc/sysctl.conf" >/dev/null <<EOF
     # Dellkix GNU/Linux 0.3 - Xeyes
-    # Configurações básicas do kernel.
+    # $TXT_SYSCTL_CONF_COMMENT1
 
-    # Permite reutilizar sockets em TIME_WAIT com segurança.
+    # $TXT_SYSCTL_CONF_COMMENT2
     net.ipv4.tcp_tw_reuse = 1
 
-    # Proteção contra redirecionamentos ICMP.
+    # $TXT_SYSCTL_CONF_COMMENT3
     net.ipv4.conf.all.accept_redirects = 0
     net.ipv4.conf.default.accept_redirects = 0
 
-    # Não aceitar source routing IPv4.
+    # $TXT_SYSCTL_CONF_COMMENT4
     net.ipv4.conf.all.accept_source_route = 0
     net.ipv4.conf.default.accept_source_route = 0
 
-    # Ativar proteção básica contra SYN flood.
+    # $TXT_SYSCTL_CONF_COMMENT5
     net.ipv4.tcp_syncookies = 1
 EOF
 
     sudo chown root:root "$ROOTFS/etc/sysctl.conf"
     sudo chmod 0644 "$ROOTFS/etc/sysctl.conf"
 
-    echo "==> Serviço sysctl compatível com BusyBox instalado."
+    msg_info "Serviço sysctl compatível com BusyBox instalado." "BusyBox-compatible sysctl service installed."
+
 }
 
 # Integração do htop estático
@@ -1286,11 +1490,11 @@ HTOP_STATIC_BIN="$PROJECT_DIR/build/deps/htop-static/install/bin/htop"
 
 NCURSES_TERMINFO="$PROJECT_DIR/build/deps/ncurses/install/share/terminfo"
 
-echo "==> Integrando htop ao rootfs..."
+msg_info "Integrando htop ao rootfs..." "Integrating static htop into rootfs..."
 
 if [[ ! -x "$HTOP_PREFIX/bin/htop" ]]; then
 
-    echo "ERRO: htop estático não encontrado." >&2
+    msg_error "htop estático não encontrado." "static htop not found."
 
     exit 1
 
@@ -1304,7 +1508,7 @@ sudo install -D -o root -g root -m 0644 \
     "$NCURSES_PREFIX/share/terminfo/l/linux" \
     "$ROOTFS/usr/share/terminfo/l/linux"
 
-echo "==> htop integrado ao rootfs."
+msg_info "htop integrado ao rootfs." "Static htop integrated into rootfs."
 
 install_sysctl_runtime
 
@@ -1322,7 +1526,7 @@ install_xorg_elf_deps() {
 
     if [[ ! -f "$elf" ]]; then
 
-        echo "ERRO: ELF inexistente: $elf" >&2
+        msg_error "ELF inexistente: $elf" "non-existent ELF: $elf"
 
         return 1
 
@@ -1330,7 +1534,7 @@ install_xorg_elf_deps() {
 
     if ! dependency_tree="$(LC_ALL=C lddtree "$elf")"; then
 
-        echo "ERRO: lddtree falhou ao analisar dependências de: $elf" >&2
+        msg_error "lddtree falhou ao analisar dependências de: $elf" "lddtree failed to analyze dependencies of: $elf"
 
         return 1
 
@@ -1346,7 +1550,7 @@ install_xorg_elf_deps() {
 
             fi
 
-            echo "ERRO: dependência não resolvida em $elf: $line" >&2
+            msg_error "dependência não resolvida em $elf: $line" "unresolved dependency in $elf: $line"
 
             return 1
 
@@ -1362,7 +1566,7 @@ install_xorg_elf_deps() {
 
             if [[ ! -f "$source" ]]; then
 
-                echo "ERRO: biblioteca inexistente: $source" >&2
+                msg_error "biblioteca inexistente: $source" "missing library: $source"
 
                 return 1
 
@@ -1387,13 +1591,13 @@ install_xinit_runtime() {
 
     local bin
 
-    echo "==> Integrando startx e xinit..."
+    msg_info "Integrando startx e xinit..." "Integrating startx and xinit..."
 
     for bin in xinit xauth xrdb xmodmap; do
 
         if [[ ! -x "/usr/bin/$bin" ]]; then
 
-            echo "ERRO: /usr/bin/$bin não encontrado" >&2
+            msg_error "/usr/bin/$bin não encontrado" "/usr/bin/$bin not found"
 
             return 1
 
@@ -1468,13 +1672,13 @@ EOF
     if ! grep -qF 'for displayname in "$authdisplay" "$hostname/unix$authdisplay"; do' \
         "$ROOTFS/usr/bin/startx"; then
 
-        echo "ERRO: não foi possível corrigir a canonicalização do display no startx." >&2
+        msg_error "não foi possível corrigir a canonicalização do display no startx." "could not fix display canonicalization in startx."
 
         return 1
 
     fi
 
-    echo "==> startx e xinit integrados."
+    msg_info "startx e xinit integrados." "startx and xinit integrated."
 
 }
 
@@ -1490,11 +1694,11 @@ install_jwm() {
 
     local binary="$stage/usr/bin/jwm"
 
-    echo "==> Integrando JWM..."
+    msg_info "Integrando JWM..." "Integrating JWM..."
 
     if [[ ! -x "$binary" ]]; then
 
-        echo "ERRO: JWM não encontrado: $binary" >&2
+        msg_error "JWM não encontrado: $binary" "JWM not found: $binary"
 
         return 1
 
@@ -1502,17 +1706,212 @@ install_jwm() {
 
     sudo cp -a "$stage/usr/." "$ROOTFS/usr/"
 
-    if [[ -f "$stage/etc/system.jwmrc" ]]; then
+    # Menu JWM simplificado: apenas aplicativos realmente instalados
+    sudo tee "$ROOTFS/etc/system.jwmrc" >/dev/null <<'EOF'
+<?xml version="1.0"?>
+<JWM>
 
-        sudo install -D -o root -g root -m 0644 \
-            "$stage/etc/system.jwmrc" \
-            "$ROOTFS/etc/system.jwmrc"
+    <!-- The root menu. -->
+    <RootMenu onroot="12">
+        <Program icon="utilities-terminal" label="Terminal">xterm</Program>
+        <Separator/>
+        <Program icon="calc" label="xcalc">xcalc</Program>
+        <Program icon="clock" label="xclock">xclock -digital -update 1</Program>
+        <Separator/>
+        <Restart label="Restart" icon="reload"/>
+        <Exit label="Exit" confirm="true" icon="exit"/>
+    </RootMenu>
 
-    fi
+    <!-- Options for program groups. -->
+    <Group>
+        <Name>xterm</Name>
+        <Option>vmax</Option>
+    </Group>
+    <Group>
+        <Name>xclock</Name>
+        <Option>drag</Option>
+        <Option>notitle</Option>
+    </Group>
+
+    <!-- Tray at the bottom. -->
+    <Tray x="0" y="-1" autohide="off" delay="1000">
+
+        <TrayButton label="JWM">root:1</TrayButton>
+        <Spacer width="2"/>
+        <TrayButton label="_">showdesktop</TrayButton>
+        <Spacer width="2"/>
+
+        <Pager labeled="true"/>
+
+        <TaskList maxwidth="256"/>
+
+        <Clock format="%l:%M %p"><Button mask="123">exec:xclock -digital -update 1</Button></Clock>
+
+    </Tray>
+
+    <!-- Visual Styles -->
+    <WindowStyle decorations="motif">
+        <Font>Sans-12:bold</Font>
+        <Width>4</Width>
+        <Corner>0</Corner>
+        <Foreground>#FFFFFF</Foreground>
+        <Background>#555555</Background>
+        <Opacity>0.5</Opacity>
+        <Active>
+            <Foreground>#FFFFFF</Foreground>
+            <Background>#0077CC</Background>
+            <Opacity>1.0</Opacity>
+        </Active>
+    </WindowStyle>
+    <TrayStyle decorations="motif">
+        <Font>Sans-12</Font>
+        <Background>#333333</Background>
+        <Foreground>#FFFFFF</Foreground>
+        <Opacity>0.75</Opacity>
+    </TrayStyle>
+    <TaskListStyle list="all" group="true">
+      <Font>Sans-12</Font>
+      <Active>
+        <Foreground>#FFFFFF</Foreground>
+        <Background>#555555</Background>
+      </Active>
+      <Minimized>
+        <Foreground>#FFFFFF</Foreground>
+        <Background>#111111</Background>
+      </Minimized>
+      <Foreground>#FFFFFF</Foreground>
+      <Background>#333333</Background>
+    </TaskListStyle>
+    <PagerStyle>
+        <Foreground>#555555</Foreground>
+        <Background>#333333</Background>
+        <Text>#FFFFFF</Text>
+        <Active>
+            <Foreground>#0077CC</Foreground>
+            <Background>#004488</Background>
+        </Active>
+    </PagerStyle>
+    <MenuStyle decorations="motif">
+        <Font>Sans-12</Font>
+        <Foreground>#FFFFFF</Foreground>
+        <Background>#333333</Background>
+        <Active>
+            <Foreground>#FFFFFF</Foreground>
+            <Background>#0077CC</Background>
+        </Active>
+        <Opacity>0.85</Opacity>
+    </MenuStyle>
+    <PopupStyle>
+        <Font>Sans-12</Font>
+        <Foreground>#000000</Foreground>
+        <Background>#999999</Background>
+    </PopupStyle>
+
+    <!-- Path where icons can be found. -->
+    <IconPath>
+      /usr/share/icons/hicolor/scalable/actions
+    </IconPath>
+    <IconPath>
+      /usr/share/icons/hicolor/scalable/apps
+    </IconPath>
+    <IconPath>
+      /usr/share/icons/hicolor/scalable/places
+    </IconPath>
+    <IconPath>
+      /usr/share/icons/hicolor/scalable/status
+    </IconPath>
+    <IconPath>
+      /usr/share/icons/hicolor/scalable/mimetypes
+    </IconPath>
+    <IconPath>
+      /usr/share/jwm
+    </IconPath>
+
+    <!-- Virtual Desktops -->
+    <Desktops width="4" height="1">
+        <Background type="solid">#111111</Background>
+    </Desktops>
+
+    <!-- Double click speed (in milliseconds) -->
+    <DoubleClickSpeed>400</DoubleClickSpeed>
+
+    <!-- Double click delta (in pixels) -->
+    <DoubleClickDelta>2</DoubleClickDelta>
+
+    <!-- The focus model (sloppy or click) -->
+    <FocusModel>sloppy</FocusModel>
+
+    <!-- The snap mode (none, screen, or border) -->
+    <SnapMode distance="10">border</SnapMode>
+
+    <!-- The move mode (outline or opaque) -->
+    <MoveMode>opaque</MoveMode>
+
+    <!-- The resize mode (outline or opaque) -->
+    <ResizeMode>opaque</ResizeMode>
+
+    <!-- Key bindings -->
+    <Key key="Up">up</Key>
+    <Key key="Down">down</Key>
+    <Key key="Right">right</Key>
+    <Key key="Left">left</Key>
+    <Key key="h">left</Key>
+    <Key key="j">down</Key>
+    <Key key="k">up</Key>
+    <Key key="l">right</Key>
+    <Key key="Return">select</Key>
+    <Key key="Escape">escape</Key>
+
+    <Key mask="A" key="Tab">nextstacked</Key>
+    <Key mask="A" key="F4">close</Key>
+    <Key mask="A" key="#">desktop#</Key>
+    <Key mask="A" key="F1">root:1</Key>
+    <Key mask="A" key="F2">window</Key>
+    <Key mask="A" key="F10">maximize</Key>
+    <Key mask="A" key="Right">rdesktop</Key>
+    <Key mask="A" key="Left">ldesktop</Key>
+    <Key mask="A" key="Up">udesktop</Key>
+    <Key mask="A" key="Down">ddesktop</Key>
+
+    <!-- Mouse bindings -->
+    <Mouse context="root" button="4">ldesktop</Mouse>
+    <Mouse context="root" button="5">rdesktop</Mouse>
+
+    <Mouse context="title" button="1">move</Mouse>
+    <Mouse context="title" button="2">move</Mouse>
+    <Mouse context="title" button="3">window</Mouse>
+    <Mouse context="title" button="4">shade</Mouse>
+    <Mouse context="title" button="5">shade</Mouse>
+    <Mouse context="title" button="11">maximize</Mouse>
+
+    <Mouse context="icon" button="1">window</Mouse>
+    <Mouse context="icon" button="2">move</Mouse>
+    <Mouse context="icon" button="3">window</Mouse>
+    <Mouse context="icon" button="4">shade</Mouse>
+    <Mouse context="icon" button="5">shade</Mouse>
+
+    <Mouse context="border" button="1">resize</Mouse>
+    <Mouse context="border" button="2">move</Mouse>
+    <Mouse context="border" button="3">window</Mouse>
+
+    <Mouse context="close" button="-1">close</Mouse>
+    <Mouse context="close" button="2">move</Mouse>
+    <Mouse context="close" button="-3">close</Mouse>
+
+    <Mouse context="maximize" button="-1">maximize</Mouse>
+    <Mouse context="maximize" button="-2">maxv</Mouse>
+    <Mouse context="maximize" button="-3">maxh</Mouse>
+
+    <Mouse context="minimize" button="-1">minimize</Mouse>
+    <Mouse context="minimize" button="2">move</Mouse>
+    <Mouse context="minimize" button="-3">shade</Mouse>
+
+</JWM>
+EOF
 
     install_xorg_elf_deps "$binary" || return 1
 
-    echo "==> JWM integrado."
+    msg_info "JWM integrado." "JWM integrated."
 
 }
 
@@ -1530,11 +1929,11 @@ install_xkb_runtime() {
 
     local xkbcomp="/usr/bin/xkbcomp"
 
-    echo "==> Integrando runtime XKB..."
+    msg_info "Integrando runtime XKB..." "Integrating XKB runtime..."
 
     if [[ ! -d "$xkb_data" ]]; then
 
-        echo "ERRO: dados XKB ausentes no host: $xkb_data" >&2
+        msg_error "dados XKB ausentes no host: $xkb_data" "XKB data missing on host: $xkb_data"
 
         return 1
 
@@ -1542,7 +1941,7 @@ install_xkb_runtime() {
 
     if [[ ! -x "$xkbcomp" ]]; then
 
-        echo "ERRO: xkbcomp ausente no host: $xkbcomp" >&2
+        msg_error "xkbcomp ausente no host: $xkbcomp" "xkbcomp missing on host: $xkbcomp"
 
         return 1
 
@@ -1563,11 +1962,13 @@ install_xkb_runtime() {
 
     install_xorg_elf_deps /usr/bin/xkbcomp || return 1
 
+    install_xorg_elf_deps /usr/bin/xkbcomp || return 1
+
     sudo mkdir -p "$ROOTFS/var/lib/xkb"
 
     sudo chmod 1777 "$ROOTFS/var/lib/xkb"
 
-    echo "==> Dados XKB integrados."
+    msg_info "Dados XKB integrados." "XKB data integrated."
 
 }
 
@@ -1579,13 +1980,13 @@ install_xorg_libinput_driver() {
 
     local driver_dst="$XORG_STAGE/usr/lib/xorg/modules/input/libinput_drv.so"
 
-    echo "==> Integrando driver de entrada libinput..."
+    msg_info "Integrando driver de entrada libinput..." "Integrating libinput input driver..."
 
     driver_src="$(find "$driver_build" -type f -name libinput_drv.so -print -quit)"
 
     if [[ -z "$driver_src" || ! -f "$driver_src" ]]; then
 
-        echo "ERRO: libinput_drv.so não encontrado em $driver_build" >&2
+        msg_error "libinput_drv.so não encontrado em $driver_build" "libinput_drv.so not found in $driver_build"
 
         return 1
 
@@ -1593,7 +1994,7 @@ install_xorg_libinput_driver() {
 
     install -D -m 0755 "$driver_src" "$driver_dst"
 
-    echo "==> Driver libinput integrado ao staging."
+    msg_info "Driver libinput integrado ao staging." "libinput driver integrated into staging."
 
 }
 
@@ -1607,11 +2008,11 @@ install_xorg_runtime() {
 
     local module
 
-    echo "==> Integrando runtime gráfico Xorg..."
+    msg_info "Integrando runtime gráfico Xorg..." "Integrating Xorg graphics runtime..."
 
     if [[ ! -x "$xorg_bin" || ! -d "$modules" ]]; then
 
-        echo "ERRO: Xorg ou módulos não encontrados em $gui_stage" >&2
+        msg_error "Xorg ou módulos não encontrados em $gui_stage" "Xorg or modules not found in $gui_stage"
 
         return 1
 
@@ -1694,15 +2095,16 @@ Section "InputClass"
 EndSection
 EOF
 
-    echo "==> Runtime Xorg integrado."
+    msg_info "Runtime Xorg integrado." "Xorg runtime integrated."
+
 }
 
 install_udev_runtime() {
 
-    echo "==> Integrando udev para descoberta de dispositivos de entrada..."
+    msg_info "Integrando udev para descoberta de dispositivos de entrada..." "Integrating udev for input device discovery..."
 
     if [[ ! -d /usr/share/libinput ]]; then
-        echo "ERRO: dados de quirks do libinput ausentes no host." >&2
+        msg_error "dados de quirks do libinput ausentes no host." "libinput quirks data missing on host."
         return 1
     fi
 
@@ -1774,6 +2176,13 @@ stop() {
 }
 EOF
 
+# Localizar mensagens ebegin do udev
+if [[ "$DELLKIX_LANG" == "pt" ]]; then
+    sed -i 's|ebegin "Starting udev device manager"|ebegin "Iniciando gerenciador de dispositivos udev"|' "$ROOTFS/etc/init.d/udev"
+    sed -i 's|ebegin "Discovering input devices"|ebegin "Descobrindo dispositivos de entrada"|' "$ROOTFS/etc/init.d/udev"
+    sed -i 's|ebegin "Stopping udev device manager"|ebegin "Parando gerenciador de dispositivos udev"|' "$ROOTFS/etc/init.d/udev"
+fi
+
     sudo chown root:root "$ROOTFS/etc/init.d/udev" \
         "$ROOTFS/usr/lib/udev/rules.d/60-dellkix-input.rules"
     sudo chmod 0755 "$ROOTFS/etc/init.d/udev"
@@ -1781,18 +2190,19 @@ EOF
     sudo ln -sfn ../../init.d/udev \
         "$ROOTFS/etc/runlevels/sysinit/udev"
 
-    echo "==> udev instalado e habilitado no runlevel sysinit."
+    msg_info "udev instalado e habilitado no runlevel sysinit." "udev installed and enabled in sysinit runlevel."
+
 }
 
 install_font_runtime() {
 
-    echo "==> Integrando Fontconfig e fontes..."
+    msg_info "Integrando Fontconfig e fontes..." "Integrating Fontconfig and fonts..."
 
     local font_src="/usr/share/fonts/liberation"
 
     if [[ ! -f /etc/fonts/fonts.conf ]]; then
 
-        echo "ERRO: /etc/fonts/fonts.conf não encontrado no host." >&2
+        msg_error "/etc/fonts/fonts.conf não encontrado no host." "/etc/fonts/fonts.conf not found on host."
 
         return 1
 
@@ -1800,7 +2210,7 @@ install_font_runtime() {
 
     if [[ ! -d "$font_src" ]]; then
 
-        echo "ERRO: fontes Liberation não encontradas: $font_src" >&2
+        msg_error "fontes Liberation não encontradas: $font_src" "Liberation fonts not found: $font_src"
 
         return 1
 
@@ -1825,7 +2235,7 @@ install_font_runtime() {
 
     else
 
-        echo "ERRO: dados auxiliares do Fontconfig ausentes." >&2
+        msg_error "dados auxiliares do Fontconfig ausentes." "Fontconfig auxiliary data missing."
 
         return 1
 
@@ -1845,7 +2255,7 @@ install_font_runtime() {
 
     [[ -s "$ROOTFS/etc/fonts/fonts.conf" ]] || {
 
-        echo "ERRO: fonts.conf não foi instalado." >&2
+        msg_error "fonts.conf não foi instalado." "fonts.conf was not installed."
 
         return 1
 
@@ -1854,15 +2264,273 @@ install_font_runtime() {
     find "$ROOTFS/usr/share/fonts/liberation" \
         -type f -name '*.ttf' -print -quit | grep -q . || {
 
-        echo "ERRO: nenhuma fonte TTF foi instalada." >&2
+        msg_error "nenhuma fonte TTF foi instalada." "no TTF font was installed."
 
         return 1
 
     }
 
-    echo "==> Fontconfig e fontes integrados."
+    msg_info "Fontconfig e fontes integrados." "Fontconfig and fonts integrated."
 
 }
+
+# ------------------------------------------------------------
+
+# Build: xterm (terminal emulator X11)
+
+# ------------------------------------------------------------
+
+build_xterm() {
+
+    msg_info "Baixando xterm $XTERM_VERSION..." "Downloading xterm $XTERM_VERSION..."
+
+    mkdir -p "$(dirname "$XTERM_SRC")"
+
+    if [[ ! -f "$SOURCES/$XTERM_ARCHIVE" ]]; then
+
+        curl -fL --retry 3 "$XTERM_URL" \
+            -o "$SOURCES/$XTERM_ARCHIVE"
+
+    fi
+
+    if [[ "$XTERM_SHA256" != "SKIP" ]]; then
+
+        printf '%s  %s\n' "$XTERM_SHA256" "$SOURCES/$XTERM_ARCHIVE" |
+            sha256sum --check -
+
+    fi
+
+    rm -rf "$XTERM_SRC"
+
+    mkdir -p "$XTERM_SRC"
+
+    tar -xzf "$SOURCES/$XTERM_ARCHIVE" \
+        --strip-components=1 \
+        -C "$XTERM_SRC"
+
+    cd "$XTERM_SRC"
+
+    msg_info "Configurando xterm..." "Configuring xterm..."
+
+    ./configure \
+        --prefix="$XTERM_PREFIX" \
+        --disable-full-tgetent \
+        --disable-setuid \
+        --disable-load-vt-fonts \
+        --disable-width-change-sigio \
+        CFLAGS="-I$GUI_PREFIX/include" \
+        LDFLAGS="-L$GUI_PREFIX/lib"
+
+    msg_info "Compilando xterm..." "Compiling xterm..."
+
+    make -j"$BUILD_JOBS"
+
+    if [[ ! -x "$XTERM_SRC/xterm" ]]; then
+
+        msg_error "xterm não foi compilado." "xterm was not compiled."
+
+        exit 1
+
+    fi
+
+    msg_info "xterm compilado com sucesso." "xterm compiled successfully."
+
+}
+
+# ------------------------------------------------------------
+
+# Build: xcalc (calculadora X11)
+
+# ------------------------------------------------------------
+
+build_xcalc() {
+
+    msg_info "Baixando xcalc $XCALC_VERSION..." "Downloading xcalc $XCALC_VERSION..."
+
+    mkdir -p "$(dirname "$XCALC_SRC")"
+
+    if [[ ! -f "$SOURCES/$XCALC_ARCHIVE" ]]; then
+
+        curl -fL --retry 3 "$XCALC_URL" \
+            -o "$SOURCES/$XCALC_ARCHIVE"
+
+    fi
+
+    if [[ "$XCALC_SHA256" != "SKIP" ]]; then
+
+        printf '%s  %s\n' "$XCALC_SHA256" "$SOURCES/$XCALC_ARCHIVE" |
+            sha256sum --check -
+
+    fi
+
+    rm -rf "$XCALC_SRC"
+
+    mkdir -p "$XCALC_SRC"
+
+    tar -xzf "$SOURCES/$XCALC_ARCHIVE" \
+        --strip-components=1 \
+        -C "$XCALC_SRC"
+
+    cd "$XCALC_SRC"
+
+    msg_info "Configurando xcalc..." "Configuring xcalc..."
+
+    ./configure \
+        --prefix="$XCALC_PREFIX" \
+        CFLAGS="-I$GUI_PREFIX/include" \
+        LDFLAGS="-L$GUI_PREFIX/lib"
+
+    msg_info "Compilando xcalc..." "Compiling xcalc..."
+
+    make -j"$BUILD_JOBS"
+
+    if [[ ! -x "$XCALC_SRC/xcalc" ]]; then
+
+        msg_error "xcalc não foi compilado." "xcalc was not compiled."
+
+        exit 1
+
+    fi
+
+    msg_info "xcalc compilado com sucesso." "xcalc compiled successfully."
+
+}
+
+# ------------------------------------------------------------
+
+# Build: xclock (relógio X11)
+
+# ------------------------------------------------------------
+
+build_xclock() {
+
+    msg_info "Baixando xclock $XCLOCK_VERSION..." "Downloading xclock $XCLOCK_VERSION..."
+
+    mkdir -p "$(dirname "$XCLOCK_SRC")"
+
+    if [[ ! -f "$SOURCES/$XCLOCK_ARCHIVE" ]]; then
+
+        curl -fL --retry 3 "$XCLOCK_URL" \
+            -o "$SOURCES/$XCLOCK_ARCHIVE"
+
+    fi
+
+    if [[ "$XCLOCK_SHA256" != "SKIP" ]]; then
+
+        printf '%s  %s\n' "$XCLOCK_SHA256" "$SOURCES/$XCLOCK_ARCHIVE" |
+            sha256sum --check -
+
+    fi
+
+    rm -rf "$XCLOCK_SRC"
+
+    mkdir -p "$XCLOCK_SRC"
+
+    tar -xzf "$SOURCES/$XCLOCK_ARCHIVE" \
+        --strip-components=1 \
+        -C "$XCLOCK_SRC"
+
+    cd "$XCLOCK_SRC"
+
+    msg_info "Configurando xclock..." "Configuring xclock..."
+
+    ./configure \
+        --prefix="$XCLOCK_PREFIX" \
+        CFLAGS="-I$GUI_PREFIX/include" \
+        LDFLAGS="-L$GUI_PREFIX/lib"
+
+    msg_info "Compilando xclock..." "Compiling xclock..."
+
+    make -j"$BUILD_JOBS"
+
+    if [[ ! -x "$XCLOCK_SRC/xclock" ]]; then
+
+        msg_error "xclock não foi compilado." "xclock was not compiled."
+
+        exit 1
+
+    fi
+
+    msg_info "xclock compilado com sucesso." "xclock compiled successfully."
+
+}
+
+# ------------------------------------------------------------
+
+# Install: aplicativos gráficos no rootfs
+
+# ------------------------------------------------------------
+
+install_graphical_apps() {
+
+    msg_info "Instalando aplicativos gráficos no rootfs..." "Installing graphical apps in rootfs..."
+
+    # xterm
+
+    sudo install -D -o root -g root -m 0755 \
+        "$XTERM_SRC/xterm" \
+        "$ROOTFS/usr/bin/xterm"
+
+    install_xorg_elf_deps "$XTERM_SRC/xterm" || return 1
+
+    # xcalc
+
+    sudo install -D -o root -g root -m 0755 \
+        "$XCALC_SRC/xcalc" \
+        "$ROOTFS/usr/bin/xcalc"
+
+    install_xorg_elf_deps "$XCALC_SRC/xcalc" || return 1
+
+    # xclock
+
+    sudo install -D -o root -g root -m 0755 \
+        "$XCLOCK_SRC/xclock" \
+        "$ROOTFS/usr/bin/xclock"
+
+    install_xorg_elf_deps "$XCLOCK_SRC/xclock" || return 1
+
+    # Arquivos .desktop para integração com menus
+
+    sudo install -d -o root -g root -m 0755 \
+        "$ROOTFS/usr/share/applications"
+
+    sudo tee "$ROOTFS/usr/share/applications/xterm.desktop" >/dev/null <<'EOF'
+[Desktop Entry]
+Name=XTerm
+GenericName=Terminal
+Comment=Terminal emulator
+Exec=xterm
+Icon=utilities-terminal
+Type=Application
+Categories=System;TerminalEmulator;
+EOF
+
+    sudo tee "$ROOTFS/usr/share/applications/xcalc.desktop" >/dev/null <<'EOF'
+[Desktop Entry]
+Name=xcalc
+GenericName=Calculator
+Comment=Calculator for X
+Exec=xcalc
+Icon=calc
+Type=Application
+Categories=Utility;Calculator;
+EOF
+
+    sudo tee "$ROOTFS/usr/share/applications/xclock.desktop" >/dev/null <<'EOF'
+[Desktop Entry]
+Name=xclock
+GenericName=Clock
+Comment=Clock for X
+Exec=xclock -digital -update 1
+Icon=clock
+Type=Application
+Categories=Utility;
+EOF
+
+    msg_info "Aplicativos gráficos instalados." "Graphical apps installed."
+
+}
+
 
 install_xorg_libinput_driver
 
@@ -1878,17 +2546,33 @@ install_xinit_runtime
 
 install_font_runtime
 
+install_graphical_apps
+
 # ------------------------------------------------------------
 
 # BusyBox
 
 # ------------------------------------------------------------
 
-echo "==> Instalando BusyBox..."
+msg_info "Instalando BusyBox..." "Installing BusyBox..."
 
 cp -L "$BUSYBOX" "$ROOTFS/bin/busybox"
 
 chmod +x "$ROOTFS/bin/busybox"
+
+# Verificação obrigatória: o binário instalado deve ter os applets essenciais
+msg_info "Verificando applets no BusyBox instalado..." "Verifying applets in installed BusyBox..."
+
+REQUIRED_APPLETS=(login ash setsid cttyhack getty)
+for applet in "${REQUIRED_APPLETS[@]}"; do
+    if ! "$ROOTFS/bin/busybox" --list | tr -d '\r' | grep -qxF "$applet"; then
+        msg_error "Applet obrigatório '$applet' não encontrado no BusyBox instalado!" "Required applet '$applet' not found in installed BusyBox!"
+        msg_error "Applets disponíveis:" "Available applets:"
+        "$ROOTFS/bin/busybox" --list >&2
+        exit 1
+    fi
+done
+msg_info "Applets essenciais confirmados: ${REQUIRED_APPLETS[*]}" "Essential applets confirmed: ${REQUIRED_APPLETS[*]}"
 
 # ------------------------------------------------------------
 
@@ -1896,13 +2580,13 @@ chmod +x "$ROOTFS/bin/busybox"
 
 # ------------------------------------------------------------
 
-echo "==> Instalando todos os applets disponíveis..."
+msg_info "Instalando todos os applets disponíveis..." "Installing all available applets..."
 
 BUSYBOX_BIN="$ROOTFS/bin/busybox"
 
 if [[ ! -x "$BUSYBOX_BIN" ]]; then
 
-    echo "ERRO: BusyBox não encontrado em $BUSYBOX_BIN"
+    msg_error "BusyBox não encontrado em $BUSYBOX_BIN" "BusyBox not found at $BUSYBOX_BIN"
 
     exit 1
 
@@ -1920,7 +2604,14 @@ while IFS= read -r applet; do
 
     ln -sf busybox "$ROOTFS/bin/$applet"
 
-done < <("$BUSYBOX_BIN" --list)
+done < <("$BUSYBOX_BIN" --list | tr -d '\r')
+
+# Garante explicitamente que applets críticos do /init fallback existam.
+for critical_applet in setsid cttyhack login getty; do
+    if [[ ! -e "$ROOTFS/bin/$critical_applet" ]]; then
+        ln -sf busybox "$ROOTFS/bin/$critical_applet"
+    fi
+done
 
 # O shell é essencial para inicializar o sistema.
 
@@ -1928,9 +2619,9 @@ done < <("$BUSYBOX_BIN" --list)
 
 # aparecer como entrada independente em `busybox --list`.
 
-if ! grep -qx 'ash' "$BUILD_DIR/applets.txt"; then
+if ! tr -d '\r' < "$BUILD_DIR/applets.txt" | grep -qxF 'ash'; then
 
-    echo "ERRO: este BusyBox não possui o applet ash." >&2
+    msg_error "este BusyBox não possui o applet ash." "this BusyBox does not have the ash applet."
 
     exit 1
 
@@ -1941,7 +2632,7 @@ ln -sf busybox "$ROOTFS/bin/sh"
 # Instalar gettys somente após recriar o rootfs e instalar BusyBox/OpenRC.
 install_getty_runtime
 
-echo "==> Applets instalados: $(find "$ROOTFS/bin" -type l | wc -l)"
+msg_info "Applets instalados: $(find "$ROOTFS/bin" -type l | wc -l)" "Applets installed: $(find "$ROOTFS/bin" -type l | wc -l)"
 
 # ------------------------------------------------------------
 
@@ -1949,7 +2640,7 @@ echo "==> Applets instalados: $(find "$ROOTFS/bin" -type l | wc -l)"
 
 # ------------------------------------------------------------
 
-echo "==> Criando configuração básica..."
+msg_info "Criando configuração básica..." "Creating basic configuration..."
 
 if [[ "$DEMO" == "1" ]]; then
     sudo tee "$ROOTFS/etc/os-release" >/dev/null <<'EOF'
@@ -1961,6 +2652,11 @@ VERSION_ID=0.3
 
 PRETTY_NAME="Dellkix 0.3 (Xeyes) — DEMO ONLY, NOT SECURE"
 EOF
+
+# Localizar PRETTY_NAME do os-release
+if [[ "$DELLKIX_LANG" == "pt" ]]; then
+    sed -i 's/— DEMO ONLY, NOT SECURE/— APENAS DEMO, NÃO SEGURO/' "$ROOTFS/etc/os-release"
+fi
 else
     sudo tee "$ROOTFS/etc/os-release" >/dev/null <<'EOF'
 NAME="Dellkix GNU/Linux"
@@ -1996,20 +2692,13 @@ operator:$6$1qE0Vuew8edKPwpR$pOqQOOMVi6peku/EhV89/NPTgovjMaYkI5DFU.1iRjlWIP1mJfh
 EOF
 else
     # Modo padrão: root bloqueado, operator com senha aleatória gerada no build
-    OPERATOR_PASS="$(openssl rand -base64 18 | tr -d '/+=' | head -c 20)"
+    OPERATOR_PASS="$(openssl rand -base64 12 | tr -dc '0-9' | head -c 8)"
     OPERATOR_SALT="$(openssl rand -base64 12 | tr -d '/+=' | head -c 16)"
     OPERATOR_HASH="$(openssl passwd -6 -salt "$OPERATOR_SALT" "$OPERATOR_PASS")"
     sudo tee "$ROOTFS/etc/shadow" >/dev/null <<EOF
 root:!:20000:0:99999:7:::
 operator:$OPERATOR_HASH:20000:0:99999:7:::
 EOF
-    echo
-    echo "======================================"
-    echo "  SENHA GERADA PARA 'operator':"
-    echo "  $OPERATOR_PASS"
-    echo "  (Anote agora — não será mostrada novamente)"
-    echo "======================================"
-    echo
 fi
 
 sudo chown 0:0 "$ROOTFS"/etc/shadow
@@ -2027,7 +2716,7 @@ EOF
 
 # ------------------------------------------------------------
 
-echo "==> Criando /init..."
+msg_info "Criando /init..." "Creating /init..."
 
 if [[ "$DEMO" == "1" ]]; then
     cat >"$ROOTFS/init" <<'EOF'
@@ -2073,6 +2762,11 @@ echo "Kernel : $(uname -r)"
 
 echo "Machine: $(uname -m)"
 EOF
+
+# Localizar banners do /init (DEMO)
+if [[ "$DELLKIX_LANG" == "pt" ]]; then
+    sed -i "s|⚠️  DEMO ONLY — NOT SECURE  ⚠️|⚠️  APENAS DEMO — NÃO SEGURO  ⚠️|" "$ROOTFS/init"
+fi
 else
     cat >"$ROOTFS/init" <<'EOF'
 #!/bin/sh
@@ -2114,52 +2808,58 @@ echo
 echo "Kernel : $(uname -r)"
 
 echo "Machine: $(uname -m)"
-EOF
-fi
+    echo
 
-echo
+    # ------------------------------------------------------------
 
-# ------------------------------------------------------------
+    # Power saving
 
-# Power saving
+    # ------------------------------------------------------------
 
-# ------------------------------------------------------------
+    for cpu in /sys/devices/system/cpu/cpu[0-9]*; do
 
-for cpu in /sys/devices/system/cpu/cpu[0-9]*; do
+        governor="$cpu/cpufreq/scaling_governor"
 
-    governor="$cpu/cpufreq/scaling_governor"
+        if [ -w "$governor" ]; then
 
-    if [ -w "$governor" ]; then
+            echo powersave > "$governor" 2>/dev/null || true
 
-        echo powersave > "$governor" 2>/dev/null || true
+        fi
 
-    fi
+    done
 
-done
+    # ------------------------------------------------------------
 
-# ------------------------------------------------------------
+    # Login
 
-# Login
+    # ------------------------------------------------------------
 
-# ------------------------------------------------------------
-
-echo "Type 'help' for available commands."
-
-echo
-
-while true; do
-
-    /bin/setsid /bin/cttyhack /bin/login
+    echo "Type 'help' for available commands."
 
     echo
 
-    echo "Sessão encerrada. Voltando para o login..."
+    while true; do
 
-    sleep 1
+        if [ -x /bin/cttyhack ]; then
+            /bin/setsid /bin/cttyhack /bin/login || /bin/setsid /bin/login
+        else
+            /bin/setsid /bin/login
+        fi
 
-done
+        echo
 
+        echo "Sessão encerrada. Voltando para o login..."
+
+        sleep 1
+
+    done
 EOF
+
+# Localizar mensagens do /init (padrão)
+if [[ "$DELLKIX_LANG" == "en" ]]; then
+    sed -i "s|Sessão encerrada. Voltando para o login...|Session ended. Returning to login...|" "$ROOTFS/init"
+fi
+fi
 
 chmod +x "$ROOTFS/init"
 
@@ -2179,7 +2879,7 @@ ln -sf busybox "$ROOTFS/bin/init"
 
 build_grub_cfg() {
 
-    echo "==> Gerando grub.cfg..."
+    msg_info "Gerando grub.cfg..." "Generating grub.cfg..."
 
     mkdir -p "$(dirname "$GRUB_CFG")"
 
@@ -2198,7 +2898,12 @@ menuentry "Dellkix GNU/Linux (Fallback init) (DEMO — NOT SECURE)" {
     initrd /boot/initramfs.img
 }
 EOF
-    else
+
+# Localizar entradas DEMO do grub.cfg
+if [[ "$DELLKIX_LANG" == "pt" ]]; then
+    sed -i 's/(DEMO — NOT SECURE)/(DEMO — NÃO SEGURO)/g' "$GRUB_CFG"
+fi
+else
         cat >"$GRUB_CFG" <<'EOF'
 set default=0
 set timeout=5
@@ -2215,7 +2920,7 @@ menuentry "Dellkix GNU/Linux (Fallback init)" {
 EOF
     fi
 
-    echo "==> grub.cfg gerado: $GRUB_CFG"
+    msg_info "grub.cfg gerado: $GRUB_CFG" "grub.cfg generated: $GRUB_CFG"
 
 }
 
@@ -2227,7 +2932,7 @@ EOF
 
 build_iso_boot() {
 
-    echo "==> Preparando arquivos de boot da ISO..."
+    msg_info "Preparando arquivos de boot da ISO..." "Preparing ISO boot files..."
 
     mkdir -p "$ISO_BOOT/grub"
 
@@ -2235,7 +2940,7 @@ build_iso_boot() {
 
     if [[ ! -f "$KERNEL_IMAGE" ]]; then
 
-        echo "ERRO: kernel não encontrado: $KERNEL_IMAGE" >&2
+        msg_error "kernel não encontrado: $KERNEL_IMAGE" "kernel not found: $KERNEL_IMAGE"
 
         exit 1
 
@@ -2247,7 +2952,7 @@ build_iso_boot() {
 
     if [[ ! -s "$INITRAMFS" ]]; then
 
-        echo "ERRO: initramfs ausente ou vazio: $INITRAMFS" >&2
+        msg_error "initramfs ausente ou vazio: $INITRAMFS" "initramfs missing or empty: $INITRAMFS"
 
         exit 1
 
@@ -2259,17 +2964,17 @@ build_iso_boot() {
 
     build_grub_cfg
 
-    echo "==> Kernel:    $ISO_BOOT/bzImage"
+    msg_info "Kernel:    $ISO_BOOT/bzImage" "Kernel:    $ISO_BOOT/bzImage"
 
-    echo "==> Initramfs: $ISO_BOOT/initramfs.img"
+    msg_info "Initramfs: $ISO_BOOT/initramfs.img" "Initramfs: $ISO_BOOT/initramfs.img"
 
-    echo "==> GRUB:      $GRUB_CFG"
+    msg_info "GRUB:      $GRUB_CFG" "GRUB:      $GRUB_CFG"
 
 }
 
 validate_gui_runtime() {
 
-    echo "==> Validando ambiente gráfico..."
+    msg_info "Validando ambiente gráfico..." "Validating graphics environment..."
 
     local required=(
 
@@ -2311,7 +3016,7 @@ validate_gui_runtime() {
 
         if [[ ! -e "$ROOTFS/$path" ]]; then
 
-            echo "ERRO: componente gráfico ausente: /$path" >&2
+            msg_error "componente gráfico ausente: /$path" "missing graphics component: /$path"
 
             return 1
 
@@ -2321,7 +3026,7 @@ validate_gui_runtime() {
 
     [[ -x "$ROOTFS/usr/bin/Xorg" ]] || {
 
-        echo "ERRO: Xorg não é executável." >&2
+        msg_error "Xorg não é executável." "Xorg is not executable."
 
         return 1
 
@@ -2329,7 +3034,7 @@ validate_gui_runtime() {
 
     [[ -x "$ROOTFS/usr/bin/jwm" ]] || {
 
-        echo "ERRO: JWM não é executável." >&2
+        msg_error "JWM não é executável." "JWM is not executable."
 
         return 1
 
@@ -2338,7 +3043,7 @@ validate_gui_runtime() {
     [[ -x "$ROOTFS/usr/bin/udevadm" &&
        -x "$ROOTFS/usr/lib/systemd/systemd-udevd" ]] || {
 
-        echo "ERRO: udevadm/systemd-udevd ausentes ou não executáveis." >&2
+        msg_error "udevadm/systemd-udevd ausentes ou não executáveis." "udevadm/systemd-udevd missing or not executable."
 
         return 1
 
@@ -2346,7 +3051,7 @@ validate_gui_runtime() {
 
     [[ -L "$ROOTFS/etc/runlevels/sysinit/udev" ]] || {
 
-        echo "ERRO: serviço udev não está habilitado no runlevel sysinit." >&2
+        msg_error "serviço udev não está habilitado no runlevel sysinit." "udev service not enabled in sysinit runlevel."
 
         return 1
 
@@ -2354,7 +3059,7 @@ validate_gui_runtime() {
 
     if [[ "$(head -n 1 "$ROOTFS/etc/X11/xinit/xserverrc")" != '#!/bin/sh' ]]; then
 
-        echo "ERRO: xserverrc não começa com shebang na primeira linha." >&2
+        msg_error "xserverrc não começa com shebang na primeira linha." "xserverrc does not start with shebang on first line."
 
         return 1
 
@@ -2362,7 +3067,7 @@ validate_gui_runtime() {
 
     if [[ "$(head -n 1 "$ROOTFS/home/operator/.xinitrc")" != '#!/bin/sh' ]]; then
 
-        echo "ERRO: .xinitrc não começa com shebang na primeira linha." >&2
+        msg_error ".xinitrc não começa com shebang na primeira linha." ".xinitrc does not start with shebang on first line."
 
         return 1
 
@@ -2370,13 +3075,13 @@ validate_gui_runtime() {
 
     if [[ ! -x "$ROOTFS/home/operator/.xinitrc" ]]; then
 
-        echo "ERRO: .xinitrc precisa ser executável pelo xinit." >&2
+        msg_error ".xinitrc precisa ser executável pelo xinit." ".xinitrc must be executable by xinit."
 
         return 1
 
     fi
 
-    echo "==> Ambiente gráfico presente no rootfs."
+    msg_info "Ambiente gráfico presente no rootfs." "Graphics environment present in rootfs."
 
 }
 
@@ -2384,7 +3089,7 @@ validate_gui_runtime
 
 if [[ "$(head -n 1 "$ROOTFS/init")" != '#!/bin/sh' ]]; then
 
-    echo "ERRO: /init não começa com um shebang válido na primeira linha." >&2
+    msg_error "/init não começa com um shebang válido na primeira linha." "/init does not start with a valid shebang on the first line."
 
     exit 1
 
@@ -2392,7 +3097,7 @@ fi
 
 if [[ ! -x "$ROOTFS/sbin/openrc-init" || ! -x "$ROOTFS/sbin/openrc-run" ]]; then
 
-    echo "ERRO: openrc-init/openrc-run ausentes ou não executáveis no rootfs." >&2
+    msg_error "openrc-init/openrc-run ausentes ou não executáveis no rootfs." "openrc-init/openrc-run missing or not executable in rootfs."
 
     exit 1
 
@@ -2404,11 +3109,11 @@ fi
 
 # ------------------------------------------------------------
 
-echo "==> Gerando initramfs..."
+msg_info "Gerando initramfs..." "Generating initramfs..."
 
 if grep -qx 'CONFIG_MODULES=y' "$PROJECT_DIR/.config"; then
 
-    echo "==> Instalando módulos para o kernel $KERNEL_RELEASE..."
+    msg_info "Instalando módulos para o kernel $KERNEL_RELEASE..." "Installing modules for kernel $KERNEL_RELEASE..."
 
     make -C "$PROJECT_DIR" -j"$BUILD_JOBS" \
         modules_install INSTALL_MOD_PATH="$ROOTFS"
@@ -2417,7 +3122,7 @@ if grep -qx 'CONFIG_MODULES=y' "$PROJECT_DIR/.config"; then
     MODULES_DIR="$ROOTFS/lib/modules/$KERNEL_RELEASE"
     if [[ -d "$MODULES_DIR" ]] &&
         ! find "$MODULES_DIR" -type f -name '*.ko*' -print -quit | grep -q .; then
-        echo "AVISO: kernel configurado com módulos, mas nenhum módulo .ko foi instalado (perfil minimal?)."
+        msg_warn "kernel configurado com módulos, mas nenhum módulo .ko foi instalado (perfil minimal?)." "kernel configured with modules, but no .ko module was installed (minimal profile?)."
     fi
 
 fi
@@ -2438,7 +3143,7 @@ if [[ "$(stat -c '%u:%g' "$ROOTFS")" != "0:0" ||
 "$(stat -c '%u:%g' "$ROOTFS/etc/doas.conf")" != "0:0" ||
 "$(stat -c '%u:%g' "$ROOTFS/home/operator")" != "1000:1000" ]]; then
 
-    echo "ERRO: ownership do rootfs não corresponde aos IDs do sistema." >&2
+    msg_error "ownership do rootfs não corresponde aos IDs do sistema." "rootfs ownership does not match system IDs."
 
     exit 1
 
@@ -2450,7 +3155,7 @@ if [[ "$(stat -c '%a' "$ROOTFS/usr/bin/doas")" != "4755" ||
 "$(stat -c '%a' "$ROOTFS/etc/doas.conf")" != "400" ||
 "$(stat -c '%a' "$ROOTFS/home/operator/.xinitrc")" != "755" ]]; then
 
-    echo "ERRO: permissões do runtime privilegiado ou .xinitrc estão incorretas." >&2
+    msg_error "permissões do runtime privilegiado ou .xinitrc estão incorretas." "permissions of privileged runtime or .xinitrc are incorrect."
 
     exit 1
 
@@ -2470,13 +3175,13 @@ rm -f "$INITRAMFS"
 
 if [[ ! -s "$INITRAMFS" ]]; then
 
-    echo "ERRO: falha ao gerar initramfs." >&2
+    msg_error "falha ao gerar initramfs." "failed to generate initramfs."
 
     exit 1
 
 fi
 
-echo "==> Initramfs gerado: $INITRAMFS"
+msg_info "Initramfs gerado: $INITRAMFS" "Initramfs generated: $INITRAMFS"
 
 # ------------------------------------------------------------
 
@@ -2484,7 +3189,7 @@ echo "==> Initramfs gerado: $INITRAMFS"
 
 # ------------------------------------------------------------
 
-echo "==> Validando runtime gráfico..."
+msg_info "Validando runtime gráfico..." "Validating graphics runtime..."
 
 for bin in \
     "$ROOTFS/usr/bin/Xorg" \
@@ -2496,7 +3201,7 @@ for bin in \
 
     if [[ ! -x "$bin" ]]; then
 
-        echo "ERRO: executável gráfico ausente: $bin" >&2
+        msg_error "executável gráfico ausente: $bin" "missing graphics executable: $bin"
 
         exit 1
 
@@ -2513,7 +3218,7 @@ for path in \
 
     if [[ ! -e "$path" ]]; then
 
-        echo "ERRO: arquivo ou diretório gráfico ausente: $path" >&2
+        msg_error "arquivo ou diretório gráfico ausente: $path" "missing graphics file or directory: $path"
 
         exit 1
 
@@ -2524,13 +3229,13 @@ done
 if ! grep -Fq 'xserver="${exec_prefix}/bin/Xorg"' \
     "$ROOTFS/usr/bin/startx"; then
 
-    echo "ERRO: startx não aponta para Xorg." >&2
+    msg_error "startx não aponta para Xorg." "startx does not point to Xorg."
 
     exit 1
 
 fi
 
-echo "==> Arquivos gráficos essenciais presentes."
+msg_info "Arquivos gráficos essenciais presentes." "Essential graphics files present."
 
 # ------------------------------------------------------------
 
@@ -2550,23 +3255,23 @@ echo
 
 echo "======================================"
 
-echo " Dellkix: build concluído!"
+msg_info "Dellkix: build concluído!" "Dellkix: build complete!"
 
 echo "======================================"
 
 echo
 
-echo "Rootfs:    $ROOTFS"
+msg_info "Rootfs:    $ROOTFS" "Rootfs:    $ROOTFS"
 
-echo "Initramfs: $ISO_BOOT/initramfs.img"
+msg_info "Initramfs: $ISO_BOOT/initramfs.img" "Initramfs: $ISO_BOOT/initramfs.img"
 
-echo "Kernel:    $ISO_BOOT/bzImage"
+msg_info "Kernel:    $ISO_BOOT/bzImage" "Kernel:    $ISO_BOOT/bzImage"
 
-echo "GRUB:      $GRUB_CFG"
+msg_info "GRUB:      $GRUB_CFG" "GRUB:      $GRUB_CFG"
 
 echo
 
-read -r -p "Deseja gerar a ISO agora? [s/N] " resposta
+read -r -p "$(msg "Deseja gerar a ISO agora? [s/N] " "Generate ISO now? [y/N] ")" resposta
 
 case "$resposta" in
 
@@ -2576,7 +3281,7 @@ case "$resposta" in
 
     if ! command -v grub-mkrescue >/dev/null 2>&1; then
 
-        echo "ERRO: grub-mkrescue não encontrado." >&2
+        msg_error "grub-mkrescue não encontrado." "grub-mkrescue not found."
 
         exit 1
 
@@ -2584,13 +3289,13 @@ case "$resposta" in
 
     echo
 
-    echo "==> Gerando ISO do Dellkix..."
+    msg_info "Gerando ISO do Dellkix..." "Generating Dellkix ISO..."
 
     grub-mkrescue -o "$ISO_FILE" "$ISO_ROOT"
 
     if [[ ! -s "$ISO_FILE" ]]; then
 
-        echo "ERRO: a ISO não foi criada corretamente." >&2
+        msg_error "a ISO não foi criada corretamente." "the ISO was not created correctly."
 
         exit 1
 
@@ -2598,11 +3303,20 @@ case "$resposta" in
 
     echo
 
-    echo "==> ISO criada com sucesso!"
+    msg_info "ISO criada com sucesso!" "ISO created successfully!"
+    msg_info "Local: $ISO_FILE" "Location: $ISO_FILE"
+    msg_info "Tamanho: $(du -h "$ISO_FILE" | cut -f1)" "Size: $(du -h "$ISO_FILE" | cut -f1)"
 
-    echo "==> Local: $ISO_FILE"
-
-    echo "==> Tamanho: $(du -h "$ISO_FILE" | cut -f1)"
+    # Exibe a senha do operator no final (modo não-DEMO)
+    if [[ "$DEMO" != "1" && -n "${OPERATOR_PASS:-}" ]]; then
+        echo
+        echo "======================================"
+        msg "SENHA GERADA PARA 'operator':" "PASSWORD GENERATED FOR 'operator':"
+        echo "  $OPERATOR_PASS"
+        msg "(Anote agora — não será mostrada novamente)" "(Note it now — it will not be shown again)"
+        echo "======================================"
+        echo
+    fi
 
     ;;
 
@@ -2610,10 +3324,8 @@ case "$resposta" in
 
     echo
 
-    echo "==> Geração da ISO cancelada pelo usuário."
-
-    echo "==> Os arquivos de boot continuam disponíveis em:"
-
+    msg_info "Geração da ISO cancelada pelo usuário." "ISO generation cancelled by user."
+    msg_info "Os arquivos de boot continuam disponíveis em:" "Boot files remain available at:"
     echo "    $ISO_ROOT"
 
     ;;
