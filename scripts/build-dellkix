@@ -1304,7 +1304,7 @@ build_xterm() {
         --disable-load-vt-fonts \
         --disable-width-change-sigio \
         CFLAGS="-I$GUI_PREFIX/include" \
-        LDFLAGS="-L$GUI_PREFIX/lib"
+        LDFLAGS="-L$GUI_PREFIX/lib -lfreetype -lfontconfig"
 
     msg_info "Compilando xterm..." "Compiling xterm..."
 
