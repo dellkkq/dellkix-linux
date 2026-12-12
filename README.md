@@ -83,14 +83,14 @@ sudo pacman -S xorg-server xf86-input-libinput jwm fontconfig liberation-fonts \
 git clone https://github.com/dellkkq/dellkix-linux.git
 cd dellkix-linux
 
-# Place a compiled kernel at ./arch/x86/boot/bzImage with matching .config
-# (See "Kernel Preparation" below)
+# Place a compiled kernel at ./kernel/arch/x86/boot/bzImage with matching .config
+# at ./kernel/.config (See "Kernel Preparation" below)
 
 # Standard build (secure defaults)
-./build-dellkix
+./scripts/build-dellkix
 
 # Demo build (known credentials, permissive doas) — ONLY for isolated testing
-DEMO=1 ./build-dellkix
+DEMO=1 ./scripts/build-dellkix
 ```
 
 At the end, answer `y` to generate `dellkix.iso`. The `operator` password is displayed after "ISO criada com sucesso!" / "ISO created successfully!" — write it down, it will not be shown again.
@@ -128,25 +128,27 @@ Login as `operator` with the password shown at build time (or `dellkix` in `DEMO
 
 ## Kernel Preparation
 
-The builder expects a pre-compiled kernel at `./arch/x86/boot/bzImage` with a matching `.config` in the project root.
+The builder expects a pre-compiled kernel in a separate `kernel/` subdirectory at `./kernel/arch/x86/boot/bzImage` with a matching `.config` at `./kernel/.config`. This keeps the kernel source tree isolated from the Dellkix integration layer.
 
 ```bash
 # Example: Linux 6.18.66 longterm
 wget https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.66.tar.xz
 tar -xf linux-6.18.66.tar.xz
-cd linux-6.18.66
+mv linux-6.18.66 kernel/
+
+cd kernel/linux-6.18.66
 
 # Use the project's config as base
-cp /path/to/dellkix-linux/.config .
+cp /path/to/dellkix-projeto/kernel/.config .
 make olddefconfig
 
 # Verify required options are enabled (built-in input drivers, etc.)
 # The builder will validate these automatically.
 
 make -j"$(nproc)"
-cp arch/x86/boot/bzImage /path/to/dellkix-linux/
-cp .config /path/to/dellkix-linux/
 ```
+
+The kernel `bzImage` will be at `./kernel/arch/x86/boot/bzImage`.
 
 Required kernel options (validated by builder):
 
@@ -157,33 +159,47 @@ Required kernel options (validated by builder):
 
 The builder refuses to proceed if `.config` is newer than `bzImage`.
 
+### Custom kernel location
+
+By default, the builder looks for the kernel in `./kernel/`. To use a different location, set the `KERNEL_SRC_DIR` environment variable:
+
+```bash
+KERNEL_SRC_DIR=/caminho/para/linux-6.18.x ./scripts/build-dellkix
+```
+
+If `KERNEL_SRC_DIR` does not exist, the builder falls back to the project root (legacy layout).
+
 ## Build Modes
 
 | Mode | Command | Credentials | doas Policy | Use Case |
 |------|---------|-------------|-------------|----------|
-| **Secure (default)** | `./build-dellkix` | `root` locked, `operator` random (≤8 digits) | `permit persist :wheel as root` (requires root password) | Development, testing |
-| **Demo** | `DEMO=1 ./build-dellkix` | `root`/`root`, `operator`/`dellkix` | `permit operator as root` (no password) | Isolated demos only |
+| **Secure (default)** | `./scripts/build-dellkix` | `root` locked, `operator` random (≤8 digits) | `permit persist :wheel as root` (requires root password) | Development, testing |
+| **Demo** | `DEMO=1 ./scripts/build-dellkix` | `root`/`root`, `operator`/`dellkix` | `permit operator as root` (no password) | Isolated demos only |
 
 ## Project Structure
 
 ```
-dellkix-linux/
-├── build-dellkix          # Main build script
-├── .config                # Kernel config (x86_64)
-├── config                 # Kernel config (copy for reference)
-├── busybox.config         # BusyBox configuration
-├── WORKFLOW.md            # Build/test workflow documentation
-├── sources/               # Upstream tarballs (ncurses, Xorg, fonts, etc.)
-├── ANALISE-*.md           # Internal analysis reports (not part of public docs)
-├── PLANO-ACAO-*.md        # Internal action plans (not part of public docs)
-├── SECURITY.md            # Threat model & hardening status
-├── LICENSES.md            # License inventory for all components
-├── .gitignore
-├── rootfs/                # Generated rootfs (build artifact)
-├── initramfs.img          # Generated initramfs (build artifact)
-├── dellkix.iso            # Generated ISO (build artifact)
-├── dellkix-iso/           # ISO staging area
-└── build/                 # Build cache, git clones, staging
+dellkix-projeto/
+├── scripts/
+│   ├── .gitkeep          # Directory marker
+│   └── build-dellkix     # Main build script
+├── kernel/               # Kernel source tree (KERNEL_SRC_DIR)
+│   ├── .config           # Kernel config (x86_64)
+│   ├── config.dellkix-i386
+│   └── ...               # Upstream Linux source (arch/, drivers/, fs/, etc.)
+├── build/                # Build output (BUILD_OUTPUT_DIR)
+│   └── .gitkeep          # Directory marker (rootfs/, initramfs.img generated here)
+├── sources/              # Upstream tarballs (SOURCES_DIR)
+│   └── .gitkeep          # Directory marker (busybox-, ncurses-, xorg- tarballs)
+├── dellkix-iso/          # ISO staging area
+│   └── .gitkeep          # Directory marker (dellkix.iso generated here)
+├── LICENSE               # MIT License (Dellkix integration layer)
+├── LICENSES.md           # License inventory for bundled components
+├── SECURITY.md           # Threat model & hardening status
+├── WORKFLOW.md           # Build flow, boot architecture, QEMU testing
+├── README.md             # This file
+├── busybox.config        # BusyBox configuration
+└── .gitignore            # Ignores build artifacts, not directory structure
 ```
 
 ## Reproducibility
