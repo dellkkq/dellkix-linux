@@ -1235,6 +1235,187 @@ build_doas
 
 build_htop_static
 
+# ------------------------------------------------------------
+
+# Build: xterm (terminal emulator X11)
+
+# ------------------------------------------------------------
+
+build_xterm() {
+
+    msg_info "Baixando xterm $XTERM_VERSION..." "Downloading xterm $XTERM_VERSION..."
+
+    mkdir -p "$(dirname "$XTERM_SRC")"
+
+    if [[ ! -f "$SOURCES/$XTERM_ARCHIVE" ]]; then
+
+        curl -fL --retry 3 "$XTERM_URL" \
+            -o "$SOURCES/$XTERM_ARCHIVE"
+
+    fi
+
+    if [[ "$XTERM_SHA256" != "SKIP" ]]; then
+
+        printf '%s  %s\n' "$XTERM_SHA256" "$SOURCES/$XTERM_ARCHIVE" |
+            sha256sum --check -
+
+    fi
+
+    rm -rf "$XTERM_SRC"
+
+    mkdir -p "$XTERM_SRC"
+
+    tar -xzf "$SOURCES/$XTERM_ARCHIVE" \
+        --strip-components=1 \
+        -C "$XTERM_SRC"
+
+    cd "$XTERM_SRC"
+
+    msg_info "Configurando xterm..." "Configuring xterm..."
+
+    ./configure \
+        --prefix="$XTERM_PREFIX" \
+        --disable-full-tgetent \
+        --disable-setuid \
+        --disable-load-vt-fonts \
+        --disable-width-change-sigio \
+        CFLAGS="-I$GUI_PREFIX/include" \
+        LDFLAGS="-L$GUI_PREFIX/lib"
+
+    msg_info "Compilando xterm..." "Compiling xterm..."
+
+    make -j"$BUILD_JOBS"
+
+    if [[ ! -x "$XTERM_SRC/xterm" ]]; then
+
+        msg_error "xterm não foi compilado." "xterm was not compiled."
+
+        exit 1
+
+    fi
+
+    msg_info "xterm compilado com sucesso." "xterm compiled successfully."
+
+}
+
+# ------------------------------------------------------------
+
+# Build: xcalc (calculadora X11)
+
+# ------------------------------------------------------------
+
+build_xcalc() {
+
+    msg_info "Baixando xcalc $XCALC_VERSION..." "Downloading xcalc $XCALC_VERSION..."
+
+    mkdir -p "$(dirname "$XCALC_SRC")"
+
+    if [[ ! -f "$SOURCES/$XCALC_ARCHIVE" ]]; then
+
+        curl -fL --retry 3 "$XCALC_URL" \
+            -o "$SOURCES/$XCALC_ARCHIVE"
+
+    fi
+
+    if [[ "$XCALC_SHA256" != "SKIP" ]]; then
+
+        printf '%s  %s\n' "$XCALC_SHA256" "$SOURCES/$XCALC_ARCHIVE" |
+            sha256sum --check -
+
+    fi
+
+    rm -rf "$XCALC_SRC"
+
+    mkdir -p "$XCALC_SRC"
+
+    tar -xzf "$SOURCES/$XCALC_ARCHIVE" \
+        --strip-components=1 \
+        -C "$XCALC_SRC"
+
+    cd "$XCALC_SRC"
+
+    msg_info "Configurando xcalc..." "Configuring xcalc..."
+
+    ./configure \
+        --prefix="$XCALC_PREFIX" \
+        CFLAGS="-I$GUI_PREFIX/include" \
+        LDFLAGS="-L$GUI_PREFIX/lib"
+
+    msg_info "Compilando xcalc..." "Compiling xcalc..."
+
+    make -j"$BUILD_JOBS"
+
+    if [[ ! -x "$XCALC_SRC/xcalc" ]]; then
+
+        msg_error "xcalc não foi compilado." "xcalc was not compiled."
+
+        exit 1
+
+    fi
+
+    msg_info "xcalc compilado com sucesso." "xcalc compiled successfully."
+
+}
+
+# ------------------------------------------------------------
+
+# Build: xclock (relógio X11)
+
+# ------------------------------------------------------------
+
+build_xclock() {
+
+    msg_info "Baixando xclock $XCLOCK_VERSION..." "Downloading xclock $XCLOCK_VERSION..."
+
+    mkdir -p "$(dirname "$XCLOCK_SRC")"
+
+    if [[ ! -f "$SOURCES/$XCLOCK_ARCHIVE" ]]; then
+
+        curl -fL --retry 3 "$XCLOCK_URL" \
+            -o "$SOURCES/$XCLOCK_ARCHIVE"
+
+    fi
+
+    if [[ "$XCLOCK_SHA256" != "SKIP" ]]; then
+
+        printf '%s  %s\n' "$XCLOCK_SHA256" "$SOURCES/$XCLOCK_ARCHIVE" |
+            sha256sum --check -
+
+    fi
+
+    rm -rf "$XCLOCK_SRC"
+
+    mkdir -p "$XCLOCK_SRC"
+
+    tar -xzf "$SOURCES/$XCLOCK_ARCHIVE" \
+        --strip-components=1 \
+        -C "$XCLOCK_SRC"
+
+    cd "$XCLOCK_SRC"
+
+    msg_info "Configurando xclock..." "Configuring xclock..."
+
+    ./configure \
+        --prefix="$XCLOCK_PREFIX" \
+        CFLAGS="-I$GUI_PREFIX/include" \
+        LDFLAGS="-L$GUI_PREFIX/lib"
+
+    msg_info "Compilando xclock..." "Compiling xclock..."
+
+    make -j"$BUILD_JOBS"
+
+    if [[ ! -x "$XCLOCK_SRC/xclock" ]]; then
+
+        msg_error "xclock não foi compilado." "xclock was not compiled."
+
+        exit 1
+
+    fi
+
+    msg_info "xclock compilado com sucesso." "xclock compiled successfully."
+
+}
+
 build_xterm
 
 build_xcalc
@@ -2279,181 +2460,6 @@ install_font_runtime() {
 # Build: xterm (terminal emulator X11)
 
 # ------------------------------------------------------------
-
-build_xterm() {
-
-    msg_info "Baixando xterm $XTERM_VERSION..." "Downloading xterm $XTERM_VERSION..."
-
-    mkdir -p "$(dirname "$XTERM_SRC")"
-
-    if [[ ! -f "$SOURCES/$XTERM_ARCHIVE" ]]; then
-
-        curl -fL --retry 3 "$XTERM_URL" \
-            -o "$SOURCES/$XTERM_ARCHIVE"
-
-    fi
-
-    if [[ "$XTERM_SHA256" != "SKIP" ]]; then
-
-        printf '%s  %s\n' "$XTERM_SHA256" "$SOURCES/$XTERM_ARCHIVE" |
-            sha256sum --check -
-
-    fi
-
-    rm -rf "$XTERM_SRC"
-
-    mkdir -p "$XTERM_SRC"
-
-    tar -xzf "$SOURCES/$XTERM_ARCHIVE" \
-        --strip-components=1 \
-        -C "$XTERM_SRC"
-
-    cd "$XTERM_SRC"
-
-    msg_info "Configurando xterm..." "Configuring xterm..."
-
-    ./configure \
-        --prefix="$XTERM_PREFIX" \
-        --disable-full-tgetent \
-        --disable-setuid \
-        --disable-load-vt-fonts \
-        --disable-width-change-sigio \
-        CFLAGS="-I$GUI_PREFIX/include" \
-        LDFLAGS="-L$GUI_PREFIX/lib"
-
-    msg_info "Compilando xterm..." "Compiling xterm..."
-
-    make -j"$BUILD_JOBS"
-
-    if [[ ! -x "$XTERM_SRC/xterm" ]]; then
-
-        msg_error "xterm não foi compilado." "xterm was not compiled."
-
-        exit 1
-
-    fi
-
-    msg_info "xterm compilado com sucesso." "xterm compiled successfully."
-
-}
-
-# ------------------------------------------------------------
-
-# Build: xcalc (calculadora X11)
-
-# ------------------------------------------------------------
-
-build_xcalc() {
-
-    msg_info "Baixando xcalc $XCALC_VERSION..." "Downloading xcalc $XCALC_VERSION..."
-
-    mkdir -p "$(dirname "$XCALC_SRC")"
-
-    if [[ ! -f "$SOURCES/$XCALC_ARCHIVE" ]]; then
-
-        curl -fL --retry 3 "$XCALC_URL" \
-            -o "$SOURCES/$XCALC_ARCHIVE"
-
-    fi
-
-    if [[ "$XCALC_SHA256" != "SKIP" ]]; then
-
-        printf '%s  %s\n' "$XCALC_SHA256" "$SOURCES/$XCALC_ARCHIVE" |
-            sha256sum --check -
-
-    fi
-
-    rm -rf "$XCALC_SRC"
-
-    mkdir -p "$XCALC_SRC"
-
-    tar -xzf "$SOURCES/$XCALC_ARCHIVE" \
-        --strip-components=1 \
-        -C "$XCALC_SRC"
-
-    cd "$XCALC_SRC"
-
-    msg_info "Configurando xcalc..." "Configuring xcalc..."
-
-    ./configure \
-        --prefix="$XCALC_PREFIX" \
-        CFLAGS="-I$GUI_PREFIX/include" \
-        LDFLAGS="-L$GUI_PREFIX/lib"
-
-    msg_info "Compilando xcalc..." "Compiling xcalc..."
-
-    make -j"$BUILD_JOBS"
-
-    if [[ ! -x "$XCALC_SRC/xcalc" ]]; then
-
-        msg_error "xcalc não foi compilado." "xcalc was not compiled."
-
-        exit 1
-
-    fi
-
-    msg_info "xcalc compilado com sucesso." "xcalc compiled successfully."
-
-}
-
-# ------------------------------------------------------------
-
-# Build: xclock (relógio X11)
-
-# ------------------------------------------------------------
-
-build_xclock() {
-
-    msg_info "Baixando xclock $XCLOCK_VERSION..." "Downloading xclock $XCLOCK_VERSION..."
-
-    mkdir -p "$(dirname "$XCLOCK_SRC")"
-
-    if [[ ! -f "$SOURCES/$XCLOCK_ARCHIVE" ]]; then
-
-        curl -fL --retry 3 "$XCLOCK_URL" \
-            -o "$SOURCES/$XCLOCK_ARCHIVE"
-
-    fi
-
-    if [[ "$XCLOCK_SHA256" != "SKIP" ]]; then
-
-        printf '%s  %s\n' "$XCLOCK_SHA256" "$SOURCES/$XCLOCK_ARCHIVE" |
-            sha256sum --check -
-
-    fi
-
-    rm -rf "$XCLOCK_SRC"
-
-    mkdir -p "$XCLOCK_SRC"
-
-    tar -xzf "$SOURCES/$XCLOCK_ARCHIVE" \
-        --strip-components=1 \
-        -C "$XCLOCK_SRC"
-
-    cd "$XCLOCK_SRC"
-
-    msg_info "Configurando xclock..." "Configuring xclock..."
-
-    ./configure \
-        --prefix="$XCLOCK_PREFIX" \
-        CFLAGS="-I$GUI_PREFIX/include" \
-        LDFLAGS="-L$GUI_PREFIX/lib"
-
-    msg_info "Compilando xclock..." "Compiling xclock..."
-
-    make -j"$BUILD_JOBS"
-
-    if [[ ! -x "$XCLOCK_SRC/xclock" ]]; then
-
-        msg_error "xclock não foi compilado." "xclock was not compiled."
-
-        exit 1
-
-    fi
-
-    msg_info "xclock compilado com sucesso." "xclock compiled successfully."
-
-}
 
 # ------------------------------------------------------------
 
