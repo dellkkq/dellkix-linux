@@ -93,7 +93,7 @@ if [[ "$DELLKIX_LANG" == "en" ]]; then
     TXT_SYSCTL_CONF_COMMENT3="Protection against ICMP redirects."
     TXT_SYSCTL_CONF_COMMENT4="Do not accept IPv4 source routing."
     TXT_SYSCTL_CONF_COMMENT5="Enable basic SYN flood protection."
-    TXT_FALLBACK_BANNER1="            Dellkix 0.3 (Fallback)"
+    TXT_FALLBACK_BANNER1="            Dellkix 0.4 (Fallback)"
     TXT_FALLBACK_DEMO_WARNING="        ⚠️  DEMO ONLY — NOT SECURE  ⚠️"
     TXT_LOGIN_HELP="Type 'help' for available commands."
     TXT_LOGIN_SESSION_ENDED="Session ended. Returning to login..."
@@ -110,7 +110,7 @@ else
     TXT_SYSCTL_CONF_COMMENT3="Proteção contra redirecionamentos ICMP."
     TXT_SYSCTL_CONF_COMMENT4="Não aceitar source routing IPv4."
     TXT_SYSCTL_CONF_COMMENT5="Ativar proteção básica contra SYN flood."
-    TXT_FALLBACK_BANNER1="            Dellkix 0.3 (Fallback)"
+    TXT_FALLBACK_BANNER1="            Dellkix 0.4 (Fallback)"
     TXT_FALLBACK_DEMO_WARNING="        ⚠️  DEMO ONLY — NOT SECURE  ⚠️"
     TXT_LOGIN_HELP="Type 'help' for available commands."
     TXT_LOGIN_SESSION_ENDED="Sessão encerrada. Voltando para o login..."
@@ -1459,7 +1459,7 @@ EOF
     sudo chmod 0755 "$ROOTFS/etc/init.d/sysctl"
 
     sudo tee "$ROOTFS/etc/sysctl.conf" >/dev/null <<EOF
-    # Dellkix GNU/Linux 0.3 - Xeyes
+    # Dellkix GNU/Linux 0.4
     # $TXT_SYSCTL_CONF_COMMENT1
 
     # $TXT_SYSCTL_CONF_COMMENT2
@@ -2645,12 +2645,12 @@ msg_info "Criando configuração básica..." "Creating basic configuration..."
 if [[ "$DEMO" == "1" ]]; then
     sudo tee "$ROOTFS/etc/os-release" >/dev/null <<'EOF'
 NAME="Dellkix GNU/Linux"
-VERSION="0.3 xeyes (DEMO)"
+VERSION="0.4 (DEMO)"
 
 ID=dellkix
-VERSION_ID=0.3
+VERSION_ID=0.4
 
-PRETTY_NAME="Dellkix 0.3 (Xeyes) — DEMO ONLY, NOT SECURE"
+PRETTY_NAME="Dellkix 0.4 — DEMO ONLY, NOT SECURE"
 EOF
 
 # Localizar PRETTY_NAME do os-release
@@ -2660,12 +2660,12 @@ fi
 else
     sudo tee "$ROOTFS/etc/os-release" >/dev/null <<'EOF'
 NAME="Dellkix GNU/Linux"
-VERSION="0.3 xeyes"
+VERSION="0.4"
 
 ID=dellkix
-VERSION_ID=0.3
+VERSION_ID=0.4
 
-PRETTY_NAME="Dellkix 0.3 (Xeyes)"
+PRETTY_NAME="Dellkix 0.4"
 EOF
 fi
 
@@ -2750,7 +2750,7 @@ echo
 
 echo "======================================"
 
-echo "            Dellkix 0.3 (Fallback)"
+echo "            Dellkix 0.4 (Fallback)"
 
 echo "        ⚠️  DEMO ONLY — NOT SECURE  ⚠️"
 
@@ -2799,7 +2799,7 @@ echo
 
 echo "======================================"
 
-echo "            Dellkix 0.3 (Fallback)"
+echo "            Dellkix 0.4 (Fallback)"
 
 echo "======================================"
 
