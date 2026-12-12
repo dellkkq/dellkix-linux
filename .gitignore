@@ -1,4 +1,4 @@
-# Build artifacts
+# Build artifacts (conteúdo gerado, não os diretórios de estrutura)
 *.img
 *.iso
 vmlinux*
@@ -11,12 +11,30 @@ modules.order
 *.o
 *.a
 rootfs/
-build/
-dellkix-iso/
 initramfs*
 BUILD_MANIFEST.json
 SHA256SUMS
 *.tar.*
+
+# Build output directories - ignorar conteúdo gerado, manter estrutura
+build/*.img
+build/*.iso
+build/initramfs*
+build/rootfs/
+build/BUILD_MANIFEST.json
+build/SHA256SUMS
+build/*.tar.*
+
+dellkix-iso/*.img
+dellkix-iso/*.iso
+dellkix-iso/initramfs*
+
+# Never ignore the structure markers
+!.gitkeep
+!build/.gitkeep
+!dellkix-iso/.gitkeep
+!sources/.gitkeep
+!scripts/.gitkeep
 
 # Kernel build
 *.cmd
