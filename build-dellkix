@@ -147,6 +147,8 @@ XORG_STAGE="$PROJECT_DIR/build/gui/stage/xorg"
 
 JWM_STAGE="$PROJECT_DIR/build/gui/stage/jwm"
 
+GUI_PREFIX="$PROJECT_DIR/build/deps/gui/install"
+
 # ------------------------------------------------------------
 
 # Aplicativos gráficos (X11 nativos leves)
@@ -299,8 +301,6 @@ fi
 # Dellkix GUI
 
 # ------------------------------------------------------------
-
-GUI_PREFIX="$PROJECT_DIR/build/deps/gui/install"
 
 GUI_STAGE="$PROJECT_DIR/build/deps/gui/stage"
 
