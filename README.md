@@ -62,44 +62,44 @@ All AI-generated code was reviewed, tested, and adapted by the project maintaine
 
 See [SECURITY.md](SECURITY.md) for the threat model and hardening status.
 
-## 🔐 User Passwords — Senhas do Usuário
+## 🔐 User Passwords
 
-- **Cada build gera uma senha diferente.** A senha do usuário `operator` é gerada aleatoriamente durante o build (até 8 dígitos decimais) e exibida apenas uma vez após a criação da ISO: **"ISO criada com sucesso!" / "ISO created successfully!"**. Anote-a imediatamente, pois não será mostrada novamente.
-- **No modo DEMO (`DEMO=1`)**, as credenciais são fixas: `root`/`root` e `operator`/`dellkix`. Use apenas em ambientes isolados e não confiáveis.
-- **Para releases oficiais**, as senhas geradas durante o build são anotadas nas notas de atualização (release notes) junto com a imagem ISO correspondente.
-- A conta `root` está bloqueada por padrão (sem senha, sem login direto). Use `doas` para escalar privilégios quando necessário.
+- **Each build generates a different password.** The `operator` user password is randomly generated during the build (up to 8 decimal digits) and is shown only once after ISO creation: **"ISO created successfully!"**. Write it down immediately — it will not be shown again.
+- **In DEMO mode (`DEMO=1`)**, credentials are fixed: `root`/`root` and `operator`/`dellkix`. Use only in isolated and untrusted environments.
+- **For official releases**, passwords generated during the build are noted in the release notes along with the corresponding ISO image.
+- The `root` account is locked by default (no password, no direct login). Use `doas` to escalate privileges when necessary.
 
 ---
 
-## 💻 System Requirements — Requisitos do Sistema
+## 💻 System Requirements
 
-### Para executar o sistema live ISO — To run the live ISO
+### To run the live ISO
 
-| Componente | Mínimo | Recomendado |
-|------------|--------|-------------|
-| **Architetura / Architecture** | x86_64 | x86_64 |
-| **CPU** | 1 núcleo @ 1 GHz | 2+ núcleos @ 2 GHz+ |
+| Component | Minimum | Recommended |
+|-----------|---------|-------------|
+| **Architecture** | x86_64 | x86_64 |
+| **CPU** | 1 core @ 1 GHz | 2+ cores @ 2 GHz+ |
 | **RAM** | 256 MB | 512 MB – 1 GB |
-| **Video / Video** | Qualquer GPU com DRM/KMS (modesetting) | Intel HD, AMD, ou NVIDIA Nouveau |
-| **Input / Entrada** | Teclado PS2/USB + mouse USB | Teclado + mouse + touchpad |
-| **Boot** | BIOS Legacy ou UEFI | BIOS Legacy ou UEFI |
-| **Disco / Disk** | Não necessário (live ISO) | Qualquer, para salvar dados |
+| **Video** | Any GPU with DRM/KMS (modesetting) | Intel HD, AMD, or NVIDIA Nouveau |
+| **Input** | PS2/USB keyboard + USB mouse | Keyboard + mouse + touchpad |
+| **Boot** | BIOS Legacy or UEFI | BIOS Legacy or UEFI |
+| **Disk** | Not required (live ISO) | Any, for saving data |
 
-**RAM é o fator mais crítico.** O initramfs é carregado na memória para boot. Com 256 MB o sistema inicia, mas fica apertado. Com 512 MB roda confortavelmente o ambiente gráfico (JWM + xterm/xcalc/xclock). Com 1 GB+ você pode usar vários aplicativos simultaneamente.
+**RAM is the most critical factor.** The initramfs is loaded into memory to boot. With 256 MB the system starts but is tight. With 512 MB the graphical environment (JWM + xterm/xcalc/xclock) runs comfortably. With 1 GB+ you can run multiple applications simultaneously.
 
-**Nota:** Como uma live ISO, o Dellkix não grava no disco rígido por padrão. Tudo roda em memória (tmpfs). Você só precisa de disco se quiser salvar arquivos permanentemente.
+**Note:** As a live ISO, Dellkix does not write to the hard drive by default. Everything runs in memory (tmpfs). You only need disk space if you want to save files permanently.
 
-### Para fazer a build — To build the project
+### To build the project
 
-| Componente | Mínimo |
-|------------|--------|
-| **CPU / CPU** | 2 núcleos |
-| **RAM / RAM** | 2 GB |
-| **Disco / Disk** | 5 GB livre |
-| **SO host / Host OS** | Arch Linux (recomendado) |
-| **Ferramentas / Tools** | curl, git, make, gcc, meson, ninja, lddtree, cpio, gzip, grub-mkrescue |
+| Component | Minimum |
+|-----------|---------|
+| **CPU** | 2 cores |
+| **RAM** | 2 GB |
+| **Disk** | 5 GB free |
+| **Host OS** | Arch Linux (recommended) |
+| **Tools** | curl, git, make, gcc, meson, ninja, lddtree, cpio, gzip, grub-mkrescue |
 
-O build usa `sudo` para operações de rootfs e pode demorar vários minutos dependendo do hardware.
+The build uses `sudo` for rootfs operations and may take several minutes depending on the hardware.
 
 ---
 
@@ -134,7 +134,7 @@ cd dellkix-linux
 DEMO=1 ./scripts/build-dellkix
 ```
 
-At the end, answer `y` to generate `dellkix.iso`. The `operator` password is displayed after "ISO criada com sucesso!" / "ISO created successfully!" — write it down, it will not be shown again.
+At the end, answer `y` to generate `dellkix.iso`. The `operator` password is displayed after "ISO created successfully!" — write it down, it will not be shown again.
 
 ### Language Selection
 
