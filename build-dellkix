@@ -128,16 +128,40 @@ echo
 
 # ============================================================
 
+# ============================================================
+# Estrutura de diretórios do projeto
+# ============================================================
+# O script pode residir em um subdiretório (ex: scripts/, builder/).
+# PROJECT_DIR é o diretório raiz do projeto (pai do diretório do script).
+# KERNEL_SRC_DIR aponta para a árvore fonte do kernel (pode ser uma
+# subpasta separada, ex: kernel/linux-6.18.x). Se não existir, cai
+# de volta para PROJECT_DIR (estrutura legada com kernel na raiz).
+# ============================================================
+
 SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
-PROJECT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd -P)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd -P)"
 
-ROOTFS="$PROJECT_DIR/rootfs"
+# Diretórios configuráveis via variável de ambiente
+KERNEL_SRC_DIR="${KERNEL_SRC_DIR:-$PROJECT_DIR/kernel}"
+if [[ ! -d "$KERNEL_SRC_DIR" ]]; then
+    KERNEL_SRC_DIR="$PROJECT_DIR"
+fi
+export KERNEL_SRC_DIR
 
-INITRAMFS="$PROJECT_DIR/initramfs.img"
+BUILD_OUTPUT_DIR="${BUILD_OUTPUT_DIR:-$PROJECT_DIR}"
+export BUILD_OUTPUT_DIR
 
-KERNEL_IMAGE=$PROJECT_DIR/arch/x86/boot/bzImage
+SOURCES_DIR="${SOURCES_DIR:-$PROJECT_DIR/sources}"
+export SOURCES_DIR
 
-ISO_ROOT="$PROJECT_DIR/dellkix-iso"
+ROOTFS="$BUILD_OUTPUT_DIR/rootfs"
+
+INITRAMFS="$BUILD_OUTPUT_DIR/initramfs.img"
+
+KERNEL_IMAGE="$KERNEL_SRC_DIR/arch/x86/boot/bzImage"
+
+ISO_ROOT="$BUILD_OUTPUT_DIR/dellkix-iso"
 
 ISO_BOOT="$ISO_ROOT/boot"
 
@@ -225,7 +249,7 @@ DOAS_BIN="$DOAS_SRC/doas"
 
 DOAS_CONFIG="$ROOTFS/etc/doas.conf"
 
-SOURCES="$PROJECT_DIR/sources"
+SOURCES="$SOURCES_DIR"
 
 BUILD_DIR="$PROJECT_DIR/build/busybox-${BUSYBOX_VERSION}"
 
@@ -368,10 +392,10 @@ if [[ ! -f "$KERNEL_IMAGE" ]]; then
 
 fi
 
-if [[ ! -f "$PROJECT_DIR/.config" ]] ||
-    ! grep -qx 'CONFIG_64BIT=y' "$PROJECT_DIR/.config" ||
-    ! grep -qx 'CONFIG_X86_64=y' "$PROJECT_DIR/.config" ||
-    grep -qx 'CONFIG_X86_32=y' "$PROJECT_DIR/.config"; then
+if [[ ! -f "$KERNEL_SRC_DIR/.config" ]] ||
+    ! grep -qx 'CONFIG_64BIT=y' "$KERNEL_SRC_DIR/.config" ||
+    ! grep -qx 'CONFIG_X86_64=y' "$KERNEL_SRC_DIR/.config" ||
+    grep -qx 'CONFIG_X86_32=y' "$KERNEL_SRC_DIR/.config"; then
 
     msg_error ".config precisa descrever um kernel x86_64 (64BIT=y, X86_64=y)." ".config must describe an x86_64 kernel (64BIT=y, X86_64=y)."
 
@@ -402,7 +426,7 @@ INPUT_KERNEL_OPTIONS=(
 
 missing_input_options=()
 for option in "${INPUT_KERNEL_OPTIONS[@]}"; do
-    if ! grep -qx "${option}=y" "$PROJECT_DIR/.config"; then
+    if ! grep -qx "${option}=y" "$KERNEL_SRC_DIR/.config"; then
         missing_input_options+=("${option}=y")
     fi
 done
@@ -413,7 +437,7 @@ for option in \
     CONFIG_USB_EHCI_PCI \
     CONFIG_USB_OHCI_HCD_PCI \
     CONFIG_USB_UHCI_HCD; do
-    if grep -qx "${option}=y" "$PROJECT_DIR/.config"; then
+    if grep -qx "${option}=y" "$KERNEL_SRC_DIR/.config"; then
         usb_controller_enabled=true
         break
     fi
@@ -430,7 +454,7 @@ if ((${#missing_input_options[@]})); then
     exit 1
 fi
 
-if [[ "$PROJECT_DIR/.config" -nt "$KERNEL_IMAGE" ]]; then
+if [[ "$KERNEL_SRC_DIR/.config" -nt "$KERNEL_IMAGE" ]]; then
 
     msg_error ".config é mais recente que bzImage; recompile o kernel antes do build." ".config is newer than bzImage; recompile the kernel before building."
 
@@ -438,7 +462,7 @@ if [[ "$PROJECT_DIR/.config" -nt "$KERNEL_IMAGE" ]]; then
 
 fi
 
-KERNEL_RELEASE="$(make -s -C "$PROJECT_DIR" kernelrelease)"
+KERNEL_RELEASE="$(make -s -C "$KERNEL_SRC_DIR" kernelrelease)"
 
 # ------------------------------------------------------------
 # Função para clonar/buscar repositório git em commit/tag fixado + verificação SHA-256
@@ -3117,11 +3141,11 @@ fi
 
 msg_info "Gerando initramfs..." "Generating initramfs..."
 
-if grep -qx 'CONFIG_MODULES=y' "$PROJECT_DIR/.config"; then
+if grep -qx 'CONFIG_MODULES=y' "$KERNEL_SRC_DIR/.config"; then
 
     msg_info "Instalando módulos para o kernel $KERNEL_RELEASE..." "Installing modules for kernel $KERNEL_RELEASE..."
 
-    make -C "$PROJECT_DIR" -j"$BUILD_JOBS" \
+    make -C "$KERNEL_SRC_DIR" -j"$BUILD_JOBS" \
         modules_install INSTALL_MOD_PATH="$ROOTFS"
 
     # Não falhar se nenhum módulo for instalado (perfil minimal pode ter CONFIG_MODULES=y sem módulos)
@@ -3283,7 +3307,7 @@ case "$resposta" in
 
 [sS] | [yY] | [sS][iI][mM])
 
-    ISO_FILE="$PROJECT_DIR/dellkix.iso"
+    ISO_FILE="$BUILD_OUTPUT_DIR/dellkix.iso"
 
     if ! command -v grub-mkrescue >/dev/null 2>&1; then
 
