@@ -124,8 +124,6 @@ dellkix-linux/
 ├── busybox.config         # BusyBox configuration
 ├── WORKFLOW.md            # Build/test workflow documentation
 ├── sources/               # Upstream tarballs (ncurses, Xorg, fonts, etc.)
-├── ANALISE-*.md           # Technical analysis reports (Portuguese)
-├── PLANO-ACAO-*.md        # Action plans (Portuguese)
 ├── SECURITY.md            # Threat model & hardening status
 ├── LICENSES.md            # License inventory for all components
 ├── .gitignore
@@ -166,8 +164,6 @@ Each build produces:
 - [WORKFLOW.md](WORKFLOW.md) — Build flow, boot architecture, QEMU testing
 - [SECURITY.md](SECURITY.md) — Threat model, hardening checklist, known gaps
 - [LICENSES.md](LICENSES.md) — Complete license inventory
-- [ANALISE-ESTENDIDA-DELLKIX.md](ANALISE-ESTENDIDA-DELLKIX.md) — Deep technical analysis (Portuguese)
-- [PLANO-ACAO-DETALHADO.md](PLANO-ACAO-DETALHADO.md) — Prioritized remediation plan (Portuguese)
 
 ## Contributing
 
