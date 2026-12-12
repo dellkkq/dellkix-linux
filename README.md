@@ -62,6 +62,38 @@ All AI-generated code was reviewed, tested, and adapted by the project maintaine
 
 See [SECURITY.md](SECURITY.md) for the threat model and hardening status.
 
+## 💻 System Requirements — Requisitos do Sistema
+
+### Para executar o sistema live ISO — To run the live ISO
+
+| Componente | Mínimo | Recomendado |
+|------------|--------|-------------|
+| **Architetura / Architecture** | x86_64 | x86_64 |
+| **CPU** | 1 núcleo @ 1 GHz | 2+ núcleos @ 2 GHz+ |
+| **RAM** | 256 MB | 512 MB – 1 GB |
+| **Video / Video** | Qualquer GPU com DRM/KMS (modesetting) | Intel HD, AMD, ou NVIDIA Nouveau |
+| **Input / Entrada** | Teclado PS2/USB + mouse USB | Teclado + mouse + touchpad |
+| **Boot** | BIOS Legacy ou UEFI | BIOS Legacy ou UEFI |
+| **Disco / Disk** | Não necessário (live ISO) | Qualquer, para salvar dados |
+
+**RAM é o fator mais crítico.** O initramfs é carregado na memória para boot. Com 256 MB o sistema inicia, mas fica apertado. Com 512 MB roda confortavelmente o ambiente gráfico (JWM + xterm/xcalc/xclock). Com 1 GB+ você pode usar vários aplicativos simultaneamente.
+
+**Nota:** Como uma live ISO, o Dellkix não grava no disco rígido por padrão. Tudo roda em memória (tmpfs). Você só precisa de disco se quiser salvar arquivos permanentemente.
+
+### Para fazer a build — To build the project
+
+| Componente | Mínimo |
+|------------|--------|
+| **CPU / CPU** | 2 núcleos |
+| **RAM / RAM** | 2 GB |
+| **Disco / Disk** | 5 GB livre |
+| **SO host / Host OS** | Arch Linux (recomendado) |
+| **Ferramentas / Tools** | curl, git, make, gcc, meson, ninja, lddtree, cpio, gzip, grub-mkrescue |
+
+O build usa `sudo` para operações de rootfs e pode demorar vários minutos dependendo do hardware.
+
+---
+
 ## Quick Start
 
 ### Prerequisites (Arch Linux host recommended)
