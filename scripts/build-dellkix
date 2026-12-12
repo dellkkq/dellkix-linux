@@ -93,7 +93,7 @@ if [[ "$DELLKIX_LANG" == "en" ]]; then
     TXT_SYSCTL_CONF_COMMENT3="Protection against ICMP redirects."
     TXT_SYSCTL_CONF_COMMENT4="Do not accept IPv4 source routing."
     TXT_SYSCTL_CONF_COMMENT5="Enable basic SYN flood protection."
-    TXT_FALLBACK_BANNER1="            Dellkix 0.4 (Fallback)"
+    TXT_FALLBACK_BANNER1="            Dellkix 0.5 (Fallback)"
     TXT_FALLBACK_DEMO_WARNING="        ⚠️  DEMO ONLY — NOT SECURE  ⚠️"
     TXT_LOGIN_HELP="Type 'help' for available commands."
     TXT_LOGIN_SESSION_ENDED="Session ended. Returning to login..."
@@ -110,7 +110,7 @@ else
     TXT_SYSCTL_CONF_COMMENT3="Proteção contra redirecionamentos ICMP."
     TXT_SYSCTL_CONF_COMMENT4="Não aceitar source routing IPv4."
     TXT_SYSCTL_CONF_COMMENT5="Ativar proteção básica contra SYN flood."
-    TXT_FALLBACK_BANNER1="            Dellkix 0.4 (Fallback)"
+    TXT_FALLBACK_BANNER1="            Dellkix 0.5 (Fallback)"
     TXT_FALLBACK_DEMO_WARNING="        ⚠️  DEMO ONLY — NOT SECURE  ⚠️"
     TXT_LOGIN_HELP="Type 'help' for available commands."
     TXT_LOGIN_SESSION_ENDED="Sessão encerrada. Voltando para o login..."
@@ -231,7 +231,7 @@ BUSYBOX_SHA256="b8cc24c9574d809e7279c3be349795c5d5ceb6fdf19ca709f80cde50e47de314
 
 LIBXCRYPT_REPO="https://github.com/besser82/libxcrypt.git"
 LIBXCRYPT_COMMIT="v4.5.2"
-LIBXCRYPT_SHA256="SKIP"
+LIBXCRYPT_SHA256="f68cb3e317f8b056837d0cdc7147379066d1a4afecf2520d8fb3867924c941ce"
 
 LIBXCRYPT_SRC="$PROJECT_DIR/build/libxcrypt/src"
 
@@ -241,7 +241,7 @@ LIBCRYPT_A="$LIBXCRYPT_PREFIX/lib/libcrypt.a"
 
 DOAS_REPO="https://github.com/Duncaen/OpenDoas.git"
 DOAS_COMMIT="v6.8.2"
-DOAS_SHA256="SKIP"
+DOAS_SHA256="6bbcfc1ea58e6ec6b0736f0f135bd7703295610b6e22189770287b471b8ecf32"
 
 DOAS_SRC="$PROJECT_DIR/build/opendoas/src"
 
@@ -263,7 +263,7 @@ BUSYBOX_ARCHIVE_PATH="$SOURCES/$BUSYBOX_ARCHIVE"
 
 LIBCAP_REPO="https://git.kernel.org/pub/scm/libs/libcap/libcap.git"
 LIBCAP_COMMIT="8cab242"
-LIBCAP_SHA256="SKIP"
+LIBCAP_SHA256="be012137e2b6b38a34a36ae76675528072951726282f9ddbbeaf8d1e817c18ce"
 
 LIBCAP_SRC="$PROJECT_DIR/build/deps/libcap/src"
 
@@ -273,7 +273,7 @@ LIBCAP_A="$LIBCAP_PREFIX/lib/libcap.a"
 
 OPENRC_REPO="https://github.com/OpenRC/openrc.git"
 OPENRC_COMMIT="0.64.4"
-OPENRC_SHA256="SKIP"
+OPENRC_SHA256="a735505889723d5d5b258e677c19e6b9c94005603768a00318611deffe26a43e"
 
 OPENRC_SRC="$PROJECT_DIR/build/openrc/src"
 
@@ -1241,6 +1241,60 @@ EOF
     done
 
     msg_info "Getty habilitados no runlevel default: tty1, tty2 e tty3." "Getty enabled in default runlevel: tty1, tty2 and tty3."
+}
+
+# ------------------------------------------------------------
+
+# Serviço de rede OpenRC (DHCP via udhcpc)
+
+# ------------------------------------------------------------
+
+install_network_service() {
+
+    msg_info "Configurando serviço de rede OpenRC (DHCP via udhcpc)..." "Configuring OpenRC network service (DHCP via udhcpc)..."
+
+    sudo install -d -o root -g root -m 0755 \
+        "$ROOTFS/etc/init.d" \
+        "$ROOTFS/etc/conf.d" \
+        "$ROOTFS/etc/runlevels/default"
+
+    sudo tee "$ROOTFS/etc/init.d/network" >/dev/null <<'EOF'
+#!/sbin/openrc-run
+
+description="Dellkix network interface (DHCP via udhcpc)"
+
+depend() {
+    after udev
+    before net
+}
+
+start() {
+    ebegin "Starting network"
+    if [ -x /bin/udhcpc ]; then
+        /bin/udhcpc -i eth0 -q -s /usr/share/udhcpc/default.script 2>/dev/null ||
+        /bin/udhcpc -q -s /usr/share/udhcpc/default.script 2>/dev/null || true
+    fi
+    eend 0
+}
+
+stop() {
+    ebegin "Stopping network"
+    if [ -x /bin/udhcpc ]; then
+        killall udhcpc 2>/dev/null || true
+    fi
+    eend 0
+}
+EOF
+
+    sudo chown root:root "$ROOTFS/etc/init.d/network"
+    sudo chmod 0755 "$ROOTFS/etc/init.d/network"
+
+    if [[ ! -e "$ROOTFS/etc/runlevels/default/network" ]]; then
+        sudo ln -s "../../init.d/network" \
+            "$ROOTFS/etc/runlevels/default/network"
+    fi
+
+    msg_info "Serviço de rede habilitado no runlevel default." "Network service enabled in default runlevel."
 }
 
 # ------------------------------------------------------------
@@ -2661,6 +2715,7 @@ ln -sf busybox "$ROOTFS/bin/sh"
 
 # Instalar gettys somente após recriar o rootfs e instalar BusyBox/OpenRC.
 install_getty_runtime
+install_network_service
 
 msg_info "Applets instalados: $(find "$ROOTFS/bin" -type l | wc -l)" "Applets installed: $(find "$ROOTFS/bin" -type l | wc -l)"
 
@@ -2675,12 +2730,12 @@ msg_info "Criando configuração básica..." "Creating basic configuration..."
 if [[ "$DEMO" == "1" ]]; then
     sudo tee "$ROOTFS/etc/os-release" >/dev/null <<'EOF'
 NAME="Dellkix GNU/Linux"
-VERSION="0.4 (DEMO)"
+VERSION="0.5 (DEMO)"
 
 ID=dellkix
-VERSION_ID=0.4
+VERSION_ID=0.5
 
-PRETTY_NAME="Dellkix 0.4 — DEMO ONLY, NOT SECURE"
+PRETTY_NAME="Dellkix 0.5 — DEMO ONLY, NOT SECURE"
 EOF
 
 # Localizar PRETTY_NAME do os-release
@@ -2690,12 +2745,12 @@ fi
 else
     sudo tee "$ROOTFS/etc/os-release" >/dev/null <<'EOF'
 NAME="Dellkix GNU/Linux"
-VERSION="0.4"
+VERSION="0.5"
 
 ID=dellkix
-VERSION_ID=0.4
+VERSION_ID=0.5
 
-PRETTY_NAME="Dellkix 0.4"
+PRETTY_NAME="Dellkix 0.5"
 EOF
 fi
 
@@ -2711,6 +2766,7 @@ sudo tee "$ROOTFS/etc/group" >/dev/null <<'EOF'
 root:x:0:
 operator:x:1000:
 wheel:x:10:operator
+uucp:x:14:
 
 EOF
 
@@ -2780,7 +2836,7 @@ echo
 
 echo "======================================"
 
-echo "            Dellkix 0.4 (Fallback)"
+echo "            Dellkix 0.5 (Fallback)"
 
 echo "        ⚠️  DEMO ONLY — NOT SECURE  ⚠️"
 
@@ -2829,7 +2885,7 @@ echo
 
 echo "======================================"
 
-echo "            Dellkix 0.4 (Fallback)"
+echo "            Dellkix 0.5 (Fallback)"
 
 echo "======================================"
 
@@ -3361,3 +3417,23 @@ case "$resposta" in
     ;;
 
 esac
+
+# ------------------------------------------------------------
+
+# Limpeza de artefatos temporários após build
+
+# ------------------------------------------------------------
+
+cleanup_build_artifacts() {
+
+    msg_info "Limpando artefatos temporários de build..." "Cleaning up temporary build artifacts..."
+
+    # Remove fontes extraídas do busybox já compiladas (mantém tarball em sources/)
+    if [[ -d "$BUILD_DIR/src" ]]; then
+        sudo rm -rf "$BUILD_DIR/src"
+    fi
+
+    msg_info "Limpeza concluída." "Cleanup complete."
+}
+
+cleanup_build_artifacts
