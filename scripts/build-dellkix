@@ -651,6 +651,17 @@ msg_info "Verificando checksum do BusyBox..." "Verifying BusyBox checksum..."
 printf '%s  %s\n' "$BUSYBOX_SHA256" "$BUSYBOX_ARCHIVE_PATH" |
     sha256sum --check -
 
+msg_info "Configurando BusyBox..." "Configuring BusyBox..."
+
+# Garante build limpo para pegar mudanças de config (ex: CTTYHACK)
+rm -rf "$BUSYBOX_SRC"
+
+mkdir -p "$BUSYBOX_SRC"
+
+tar -xjf "$BUSYBOX_ARCHIVE_PATH" \
+    --strip-components=1 \
+    -C "$BUSYBOX_SRC"
+
 # ------------------------------------------------------------
 
 # Patch: compatibilidade do menuconfig com GCC moderno
@@ -673,17 +684,6 @@ elif ! grep -Fq 'int main(void) { return 0; }' "$NCURSES_CHECK"; then
     exit 1
 
 fi
-
-msg_info "Configurando BusyBox..." "Configuring BusyBox..."
-
-# Garante build limpo para pegar mudanças de config (ex: CTTYHACK)
-rm -rf "$BUSYBOX_SRC"
-
-mkdir -p "$BUSYBOX_SRC"
-
-tar -xjf "$BUSYBOX_ARCHIVE_PATH" \
-    --strip-components=1 \
-    -C "$BUSYBOX_SRC"
 
 cd "$BUSYBOX_SRC"
 
