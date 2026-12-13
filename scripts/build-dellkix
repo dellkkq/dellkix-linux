@@ -4407,7 +4407,18 @@ msg_info "GRUB:      $GRUB_CFG" "GRUB:      $GRUB_CFG"
 
 echo
 
-read -r -p "$(msg "Deseja gerar a ISO agora? [s/N] " "Generate ISO now? [y/N] ")" resposta
+# Pular confirmação se DELLKIX_GENERATE_ISO estiver definida como 1
+if [[ "${DELLKIX_GENERATE_ISO:-}" == "1" ]]; then
+
+    msg_info "DELLKIX_GENERATE_ISO=1 — gerando ISO automaticamente." "DELLKIX_GENERATE_ISO=1 — generating ISO automatically."
+
+    resposta="s"
+
+else
+
+    read -r -p "$(msg "Deseja gerar a ISO agora? [s/N] " "Generate ISO now? [y/N] ")" resposta
+
+fi
 
 case "$resposta" in
 
