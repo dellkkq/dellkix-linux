@@ -1527,7 +1527,7 @@ build_wpa_supplicant() {
 
     # O wpa_supplicant requer um arquivo .config para compilar.
     # Copia o defconfig e habilita as opções essenciais via sed.
-    cp defconfig .config
+    cp wpa_supplicant/defconfig .config
 
     for opt in \
         CONFIG_CTRL_IFACE=y \
