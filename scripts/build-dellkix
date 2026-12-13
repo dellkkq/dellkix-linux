@@ -159,6 +159,8 @@ ROOTFS="$BUILD_OUTPUT_DIR/rootfs"
 
 INITRAMFS="$BUILD_OUTPUT_DIR/initramfs.img"
 
+SQUASHFS_IMG="$BUILD_OUTPUT_DIR/squashfs.img"
+
 KERNEL_IMAGE="$KERNEL_SRC_DIR/arch/x86/boot/bzImage"
 
 ISO_ROOT="$BUILD_OUTPUT_DIR/dellkix-iso"
@@ -1221,12 +1223,20 @@ EOF
         service="getty.$tty"
         script="$ROOTFS/etc/init.d/$service"
 
+        # tty1: autologin do operator (sessão gráfica-first)
+        # tty2/tty3: login normal no console
+        if [[ "$tty" == "tty1" ]]; then
+            getty_args="getty -L -f /etc/issue -a operator 115200 $tty vt100"
+        else
+            getty_args="getty -L -f /etc/issue 115200 $tty vt100"
+        fi
+
         sudo tee "$script" >/dev/null <<EOF
 #!/sbin/openrc-run
 # ${TXT_GETTY_COMMENT}$tty.
 description="Dellkix getty on $tty"
 command="/bin/busybox"
-command_args="getty -L -f /etc/issue 115200 $tty vt100"
+command_args="$getty_args"
 supervisor=supervise-daemon
 respawn_delay=1
 respawn_max=0
@@ -1938,6 +1948,19 @@ EOF
     fi
 
     msg_info "startx e xinit integrados." "startx and xinit integrated."
+
+    # Sessão gráfica-first: após autologin, iniciar startx automaticamente
+    # para que o JWM suba sem o usuário digitar qualquer comando.
+    sudo tee "$ROOTFS/home/operator/.bash_profile" >/dev/null <<'EOF'
+# Iniciar sessão gráfica automaticamente após o login
+if [ -z "$DISPLAY" ] && [ "$XDG_VTNR" = 1 ]; then
+    exec startx
+fi
+EOF
+
+    sudo chown 1000:1000 "$ROOTFS/home/operator/.bash_profile"
+
+    sudo chmod 0644 "$ROOTFS/home/operator/.bash_profile"
 
 }
 
@@ -2804,13 +2827,12 @@ EOF
 
 msg_info "Criando /init..." "Creating /init..."
 
-if [[ "$DEMO" == "1" ]]; then
-    cat >"$ROOTFS/init" <<'EOF'
+cat >"$ROOTFS/init" <<'INITEOF'
 #!/bin/sh
 
 # ============================================================
 
-# Dellkix - PID 1 (Fallback)
+# Dellkix - PID 1 (SquashFS + overlayFS)
 
 # ============================================================
 
@@ -2836,9 +2858,7 @@ echo
 
 echo "======================================"
 
-echo "            Dellkix 0.5 (Fallback)"
-
-echo "        ⚠️  DEMO ONLY — NOT SECURE  ⚠️"
+echo "            Dellkix 0.5"
 
 echo "======================================"
 
@@ -2847,105 +2867,72 @@ echo
 echo "Kernel : $(uname -r)"
 
 echo "Machine: $(uname -m)"
-EOF
 
-# Localizar banners do /init (DEMO)
-if [[ "$DELLKIX_LANG" == "pt" ]]; then
-    sed -i "s|⚠️  DEMO ONLY — NOT SECURE  ⚠️|⚠️  APENAS DEMO — NÃO SEGURO  ⚠️|" "$ROOTFS/init"
+echo
+
+# ------------------------------------------------------------
+
+# Carregar módulos de kernel necessários (squashfs, overlay, loop)
+
+# ------------------------------------------------------------
+
+for mod in squashfs overlay loop; do
+
+    /sbin/insmod /lib/modules/$(uname -r)/${mod}.ko 2>/dev/null || true
+
+done
+
+# ------------------------------------------------------------
+
+# Montar SquashFS (só-leitura) via loop device
+
+# ------------------------------------------------------------
+
+mkdir -p /mnt/squashfs /mnt/overlay-upper /mnt/root 2>/dev/null
+
+if [ -f /squashfs.img ]; then
+
+    losetup /dev/loop0 /squashfs.img 2>/dev/null || true
+
+    mount -t squashfs /dev/loop0 /mnt/squashfs 2>/dev/null || true
+
 fi
+
+# ------------------------------------------------------------
+
+# Montar overlayFS (squashfs como lower, tmpfs como upper)
+
+# ------------------------------------------------------------
+
+if [ -d /mnt/squashfs ]; then
+
+    mount -t overlay overlay -o lowerdir=/mnt/squashfs,upperdir=/mnt/overlay-upper,workdir=/mnt/overlay-upper/work /mnt/root 2>/dev/null || true
+
+fi
+
+# ------------------------------------------------------------
+
+# switch_root para o overlay e iniciar OpenRC
+
+# ------------------------------------------------------------
+
+if [ -x /mnt/root/sbin/openrc-init ]; then
+
+    exec switch_root /mnt/root /sbin/openrc-init
+
+elif [ -x /mnt/root/sbin/init ]; then
+
+    exec switch_root /mnt/root /sbin/init
+
 else
-    cat >"$ROOTFS/init" <<'EOF'
-#!/bin/sh
 
-# ============================================================
+    echo "Nenhum init encontrado no overlay. Fallback para shell."
 
-# Dellkix - PID 1 (Fallback)
+    exec /bin/sh
 
-# ============================================================
-
-hostname dellkix 2>/dev/null || echo dellkix > /proc/sys/kernel/hostname
-
-export PATH=/bin:/sbin:/usr/bin:/usr/sbin
-
-export TERMINFO=/usr/share/terminfo
-
-mount -t devtmpfs devtmpfs /dev 2>/dev/null
-
-mount -t proc proc /proc 2>/dev/null
-
-mount -t sysfs sysfs /sys 2>/dev/null
-
-mount -t tmpfs tmpfs /run 2>/dev/null
-
-dmesg -n 1
-
-clear 2>/dev/null
-
-echo
-
-echo "======================================"
-
-echo "            Dellkix 0.5 (Fallback)"
-
-echo "======================================"
-
-echo
-
-echo "Kernel : $(uname -r)"
-
-echo "Machine: $(uname -m)"
-    echo
-
-    # ------------------------------------------------------------
-
-    # Power saving
-
-    # ------------------------------------------------------------
-
-    for cpu in /sys/devices/system/cpu/cpu[0-9]*; do
-
-        governor="$cpu/cpufreq/scaling_governor"
-
-        if [ -w "$governor" ]; then
-
-            echo powersave > "$governor" 2>/dev/null || true
-
-        fi
-
-    done
-
-    # ------------------------------------------------------------
-
-    # Login
-
-    # ------------------------------------------------------------
-
-    echo "Type 'help' for available commands."
-
-    echo
-
-    while true; do
-
-        if [ -x /bin/cttyhack ]; then
-            /bin/setsid /bin/cttyhack /bin/login || /bin/setsid /bin/login
-        else
-            /bin/setsid /bin/login
-        fi
-
-        echo
-
-        echo "Sessão encerrada. Voltando para o login..."
-
-        sleep 1
-
-    done
-EOF
-
-# Localizar mensagens do /init (padrão)
-if [[ "$DELLKIX_LANG" == "en" ]]; then
-    sed -i "s|Sessão encerrada. Voltando para o login...|Session ended. Returning to login...|" "$ROOTFS/init"
 fi
-fi
+
+INITEOF
 
 chmod +x "$ROOTFS/init"
 
@@ -3046,6 +3033,18 @@ build_iso_boot() {
 
     install -m 0644 "$INITRAMFS" "$ISO_BOOT/initramfs.img"
 
+    # Imagem SquashFS produzida pelo build do rootfs.
+
+    if [[ ! -s "$SQUASHFS_IMG" ]]; then
+
+        msg_error "squashfs.img ausente ou vazio: $SQUASHFS_IMG" "squashfs.img missing or empty: $SQUASHFS_IMG"
+
+        exit 1
+
+    fi
+
+    install -m 0644 "$SQUASHFS_IMG" "$ISO_BOOT/squashfs.img"
+
     # A configuração deve existir antes de gerar a ISO.
 
     build_grub_cfg
@@ -3053,6 +3052,8 @@ build_iso_boot() {
     msg_info "Kernel:    $ISO_BOOT/bzImage" "Kernel:    $ISO_BOOT/bzImage"
 
     msg_info "Initramfs: $ISO_BOOT/initramfs.img" "Initramfs: $ISO_BOOT/initramfs.img"
+
+    msg_info "SquashFS:  $ISO_BOOT/squashfs.img" "SquashFS:  $ISO_BOOT/squashfs.img"
 
     msg_info "GRUB:      $GRUB_CFG" "GRUB:      $GRUB_CFG"
 
@@ -3173,6 +3174,81 @@ validate_gui_runtime() {
 
 validate_gui_runtime
 
+# ------------------------------------------------------------
+
+# Verificação de kernel para SquashFS + overlayFS
+
+# ------------------------------------------------------------
+
+verify_kernel_config() {
+
+    local missing=0
+
+    for opt in CONFIG_SQUASHFS CONFIG_OVERLAY_FS CONFIG_TMPFS; do
+
+        if ! grep -qx "${opt}=y" "$KERNEL_SRC_DIR/.config" 2>/dev/null; then
+
+            msg_warn "kernel não tem ${opt}=y (necessário para SquashFS + overlayFS)" "kernel missing ${opt}=y (required for SquashFS + overlayFS)"
+
+            missing=1
+
+        fi
+
+    done
+
+    if [[ "$missing" -eq 1 ]]; then
+
+        msg_warn "Recomenda-se habilitar CONFIG_SQUASHFS=y, CONFIG_OVERLAY_FS=y e CONFIG_TMPFS=y no kernel" "Recommend enabling CONFIG_SQUASHFS=y, CONFIG_OVERLAY_FS=y and CONFIG_TMPFS=y in kernel"
+
+    fi
+
+}
+
+verify_kernel_config
+
+# ------------------------------------------------------------
+
+# Gerar imagem SquashFS a partir do rootfs completo
+
+# ------------------------------------------------------------
+
+build_squashfs_image() {
+
+    msg_info "Gerando imagem SquashFS a partir do rootfs..." "Generating SquashFS image from rootfs..."
+
+    if ! command -v mksquashfs >/dev/null 2>&1; then
+
+        msg_error "mksquashfs não encontrado. Instale o pacote squashfs-tools." "mksquashfs not found. Install squashfs-tools package."
+
+        exit 1
+
+    fi
+
+    rm -f "$SQUASHFS_IMG"
+
+    # mksquashfs lê o rootfs e produz squashfs.img (só-leitura, comprimido)
+    # Excluímos o próprio initramfs se estiver dentro do rootfs (não deve estar)
+    mksquashfs "$ROOTFS" "$SQUASHFS_IMG" \
+        -comp xz \
+        -b 1M \
+        -noappend \
+        -no-recovery \
+        2>&1 | tee /tmp/mksquashfs.log
+
+    if [[ ! -s "$SQUASHFS_IMG" ]]; then
+
+        msg_error "falha ao gerar squashfs.img." "failed to generate squashfs.img."
+
+        exit 1
+
+    fi
+
+    msg_info "SquashFS gerado: $SQUASHFS_IMG ($(du -h "$SQUASHFS_IMG" | cut -f1))" "SquashFS generated: $SQUASHFS_IMG ($(du -h "$SQUASHFS_IMG" | cut -f1))"
+
+}
+
+build_squashfs_image
+
 if [[ "$(head -n 1 "$ROOTFS/init")" != '#!/bin/sh' ]]; then
 
     msg_error "/init não começa com um shebang válido na primeira linha." "/init does not start with a valid shebang on the first line."
@@ -3249,12 +3325,118 @@ fi
 
 rm -f "$INITRAMFS"
 
+# ------------------------------------------------------------
+
+# Gerar initramfs mínimo (apenas ferramentas de montagem + squashfs.img)
+
+# ------------------------------------------------------------
+
+msg_info "Gerando initramfs mínimo..." "Generating minimal initramfs..."
+
+INITRAMFS_ROOT="$BUILD_OUTPUT_DIR/initramfs-root"
+
+rm -rf "$INITRAMFS_ROOT"
+
+mkdir -p "$INITRAMFS_ROOT"/bin \
+    "$INITRAMFS_ROOT"/sbin \
+    "$INITRAMFS_ROOT"/lib \
+    "$INITRAMFS_ROOT"/lib64 \
+    "$INITRAMFS_ROOT"/etc \
+    "$INITRAMFS_ROOT"/dev \
+    "$INITRAMFS_ROOT"/proc \
+    "$INITRAMFS_ROOT"/sys \
+    "$INITRAMFS_ROOT"/mnt \
+    "$INITRAMFS_ROOT"/mnt/squashfs \
+    "$INITRAMFS_ROOT"/mnt/overlay-upper \
+    "$INITRAMFS_ROOT"/mnt/root \
+    "$INITRAMFS_ROOT"/run
+
+# BusyBox estático como /bin/busybox
+
+if [[ -x "$BUSYBOX" ]]; then
+
+    sudo install -D -o root -g root -m 0755 "$BUSYBOX" "$INITRAMFS_ROOT/bin/busybox"
+
+    # Linkar applets críticos necessários pelo /init
+
+    for applet in mount umount insmod rmmod losetup switch_root ls cat echo mkdir dmesg clear hostname sh; do
+
+        ln -sf busybox "$INITRAMFS_ROOT/bin/$applet"
+
+    done
+
+else
+
+    msg_error "BusyBox não encontrado: $BUSYBOX" "BusyBox not found: $BUSYBOX"
+
+    exit 1
+
+fi
+
+# /sbin/init e /sbin/switch_root apontam para busybox
+
+ln -sf ../bin/busybox "$INITRAMFS_ROOT/sbin/init"
+
+ln -sf ../bin/busybox "$INITRAMFS_ROOT/sbin/switch_root"
+
+# Módulos do kernel: squashfs, overlay, loop
+
+if grep -qx 'CONFIG_MODULES=y' "$KERNEL_SRC_DIR/.config" 2>/dev/null; then
+
+    KERNEL_RELEASE="$(make -s -C "$KERNEL_SRC_DIR" kernelrelease 2>/dev/null || uname -r)"
+
+    MODULES_DIR="$ROOTFS/lib/modules/$KERNEL_RELEASE"
+
+    if [[ -d "$MODULES_DIR" ]]; then
+
+        sudo mkdir -p "$INITRAMFS_ROOT/lib/modules/$KERNEL_RELEASE"
+
+        for mod in squashfs.ko overlay.ko loop.ko; do
+
+            if [[ -f "$MODULES_DIR/$mod" ]]; then
+
+                sudo install -D -o root -g root -m 0644 "$MODULES_DIR/$mod" "$INITRAMFS_ROOT/lib/modules/$KERNEL_RELEASE/$mod"
+
+            fi
+
+        done
+
+    fi
+
+fi
+
+# Copiar squashfs.img para a raiz do initramfs
+
+if [[ -f "$SQUASHFS_IMG" ]]; then
+
+    sudo install -D -o root -g root -m 0644 "$SQUASHFS_IMG" "$INITRAMFS_ROOT/squashfs.img"
+
+else
+
+    msg_error "squashfs.img não encontrado para inclusão no initramfs." "squashfs.img not found for inclusion in initramfs."
+
+    exit 1
+
+fi
+
+# Copiar /init
+
+sudo install -D -o root -g root -m 0755 "$ROOTFS/init" "$INITRAMFS_ROOT/init"
+
+# Normalizar ownership
+
+sudo chown -hR root:root "$INITRAMFS_ROOT"
+
+# Gerar initramfs CPIO+gzip
+
 (
 
-    cd "$ROOTFS"
+    cd "$INITRAMFS_ROOT"
 
     sudo find . -print0 |
+
         sudo cpio --null -ov --format=newc |
+
         gzip -9
 
 ) >"$INITRAMFS"
@@ -3267,7 +3449,12 @@ if [[ ! -s "$INITRAMFS" ]]; then
 
 fi
 
-msg_info "Initramfs gerado: $INITRAMFS" "Initramfs generated: $INITRAMFS"
+msg_info "Initramfs mínimo gerado: $INITRAMFS" "Minimal initramfs generated: $INITRAMFS"
+
+# Limpar diretório temporário do initramfs
+
+sudo rm -rf "$INITRAMFS_ROOT"
+
 
 # ------------------------------------------------------------
 
@@ -3350,6 +3537,8 @@ echo
 msg_info "Rootfs:    $ROOTFS" "Rootfs:    $ROOTFS"
 
 msg_info "Initramfs: $ISO_BOOT/initramfs.img" "Initramfs: $ISO_BOOT/initramfs.img"
+
+msg_info "SquashFS:  $ISO_BOOT/squashfs.img" "SquashFS:  $ISO_BOOT/squashfs.img"
 
 msg_info "Kernel:    $ISO_BOOT/bzImage" "Kernel:    $ISO_BOOT/bzImage"
 
