@@ -385,7 +385,7 @@ OPENRC_PREFIX="$PROJECT_DIR/build/deps/openrc"
 
 # ------------------------------------------------------------
 
-WIRELESS_REGDB_VERSION="20230315"
+WIRELESS_REGDB_VERSION="2026.09.03"
 
 WIRELESS_REGDB_ARCHIVE="wireless-regdb-${WIRELESS_REGDB_VERSION}.tar.xz"
 
