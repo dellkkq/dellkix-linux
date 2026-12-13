@@ -5,11 +5,10 @@ set -euo pipefail
 # ============================================================
 # Localização (i18n): português (padrão) e inglês
 # ============================================================
-DELLKIX_LANG="${DELLKIX_LANG:-pt}"
 
 msg() {
     local key_pt="$1"
-    local key_en="$2"
+    local key_en="${2:-}"
     if [[ "$DELLKIX_LANG" == "en" ]]; then
         echo "$key_en"
     else
@@ -19,7 +18,7 @@ msg() {
 
 msg_info() {
     local key_pt="$1"
-    local key_en="$2"
+    local key_en="${2:-}"
     if [[ "$DELLKIX_LANG" == "en" ]]; then
         echo "==> $key_en"
     else
@@ -29,7 +28,7 @@ msg_info() {
 
 msg_warn() {
     local key_pt="$1"
-    local key_en="$2"
+    local key_en="${2:-}"
     if [[ "$DELLKIX_LANG" == "en" ]]; then
         echo "⚠️  $key_en"
     else
@@ -39,7 +38,7 @@ msg_warn() {
 
 msg_error() {
     local key_pt="$1"
-    local key_en="$2"
+    local key_en="${2:-}"
     if [[ "$DELLKIX_LANG" == "en" ]]; then
         echo "ERRO: $key_en" >&2
     else
@@ -53,37 +52,46 @@ msg_error() {
 
 # ------------------------------------------------------------
 
-echo
-echo "======================================"
-echo "  Dellkix Builder - Seleção de Idioma"
-echo "======================================"
-echo
-echo "[1] Português"
-echo "[2] English"
-echo
-read -r -p "$(msg "Idioma: [1/2] " "Language: [1/2] ")" lang_choice
+# Pular seleção de idioma se DELLKIX_LANG já estiver definida via ambiente
+if [[ -z "${DELLKIX_LANG:-}" ]]; then
 
-case "$lang_choice" in
-    1)
-        DELLKIX_LANG="pt"
-        ;;
-    2)
-        DELLKIX_LANG="en"
-        ;;
-    *)
-        msg_error "Idioma inválido: '$lang_choice'. Use 1 ou 2." "Invalid language: '$lang_choice'. Use 1 or 2."
-        exit 1
-        ;;
-esac
+    echo
+    echo "======================================"
+    echo "  Dellkix Builder - Seleção de Idioma"
+    echo "======================================"
+    echo
+    echo "[1] Português"
+    echo "[2] English"
+    echo
+    read -r -p "$(msg "Idioma: [1/2] " "Language: [1/2] ")" lang_choice
+
+    case "$lang_choice" in
+        1)
+            DELLKIX_LANG="pt"
+            ;;
+        2)
+            DELLKIX_LANG="en"
+            ;;
+        *)
+            msg_error "Idioma inválido: '$lang_choice'. Use 1 ou 2." "Invalid language: '$lang_choice'. Use 1 or 2."
+            exit 1
+            ;;
+    esac
+
+fi
 
 export DELLKIX_LANG
 
 # ------------------------------------------------------------
 # Seleção de método de autenticação (sudo vs pkexec)
-# ------------------------------------------------------------
-DELLKIX_AUTH_METHOD="${DELLKIX_AUTH_METHOD:-sudo}"
 
-if [[ -z "${DELLKIX_AUTH_METHOD_SELECTED:-}" ]]; then
+# ------------------------------------------------------------
+
+# Pular seleção se DELLKIX_AUTH_METHOD já estiver definida via ambiente
+if [[ -z "${DELLKIX_AUTH_METHOD:-}" ]]; then
+
+    DELLKIX_AUTH_METHOD="sudo"
+
     echo
     echo "======================================"
     echo "  Dellkix Builder - Modo de Autenticação"
@@ -106,9 +114,10 @@ if [[ -z "${DELLKIX_AUTH_METHOD_SELECTED:-}" ]]; then
             ;;
     esac
 
-    export DELLKIX_AUTH_METHOD
-    export DELLKIX_AUTH_METHOD_SELECTED=1
 fi
+
+export DELLKIX_AUTH_METHOD
+export DELLKIX_AUTH_METHOD_SELECTED=1
 
 # ------------------------------------------------------------
 # Função wrapper para execução com privilégios
