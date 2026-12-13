@@ -219,6 +219,48 @@ XCLOCK_PREFIX="$GUI_PREFIX"
 
 # ------------------------------------------------------------
 
+# Aplicativos gráficos adicionais (Fase 3 - v0.5)
+
+# ------------------------------------------------------------
+
+NETSURF_VERSION="3.11"
+
+NETSURF_ARCHIVE="netsurf-${NETSURF_VERSION}-src.tar.gz"
+
+NETSURF_URL="https://download.netsurf-browser.org/netsurf/releases/source/${NETSURF_ARCHIVE}"
+
+NETSURF_SHA256="SKIP"
+
+NETSURF_SRC="$PROJECT_DIR/build/gui/src/netsurf"
+
+NETSURF_PREFIX="$GUI_PREFIX"
+
+PCMANFM_VERSION="1.3.2"
+
+PCMANFM_ARCHIVE="pcmanfm-${PCMANFM_VERSION}.tar.xz"
+
+PCMANFM_URL="https://sourceforge.net/projects/pcmanfm/files/pcmanfm-${PCMANFM_VERSION}.tar.xz/download"
+
+PCMANFM_SHA256="SKIP"
+
+PCMANFM_SRC="$PROJECT_DIR/build/gui/src/pcmanfm"
+
+PCMANFM_PREFIX="$GUI_PREFIX"
+
+LEAFPAD_VERSION="0.8.18.1"
+
+LEAFPAD_ARCHIVE="leafpad-${LEAFPAD_VERSION}.tar.bz2"
+
+LEAFPAD_URL="https://downloads.sourceforge.net/project/leafpad/leafpad/${LEAFPAD_VERSION}/${LEAFPAD_ARCHIVE}"
+
+LEAFPAD_SHA256="SKIP"
+
+LEAFPAD_SRC="$PROJECT_DIR/build/gui/src/leafpad"
+
+LEAFPAD_PREFIX="$GUI_PREFIX"
+
+# ------------------------------------------------------------
+
 # Variáveis do Dellkix
 
 # ------------------------------------------------------------
@@ -2015,11 +2057,192 @@ build_xclock() {
 
 }
 
+# ------------------------------------------------------------
+
+# Build: netsurf (navegador web leve X11)
+
+# ------------------------------------------------------------
+
+build_netsurf() {
+
+    msg_info "Baixando netsurf $NETSURF_VERSION..." "Downloading netsurf $NETSURF_VERSION..."
+
+    mkdir -p "$(dirname "$NETSURF_SRC")"
+
+    if [[ ! -f "$SOURCES/$NETSURF_ARCHIVE" ]]; then
+
+        curl -fL --retry 3 "$NETSURF_URL" \
+            -o "$SOURCES/$NETSURF_ARCHIVE"
+
+    fi
+
+    if [[ "$NETSURF_SHA256" != "SKIP" ]]; then
+
+        printf '%s  %s\n' "$NETSURF_SHA256" "$SOURCES/$NETSURF_ARCHIVE" |
+            sha256sum --check -
+
+    fi
+
+    rm -rf "$NETSURF_SRC"
+
+    mkdir -p "$NETSURF_SRC"
+
+    tar -xzf "$SOURCES/$NETSURF_ARCHIVE" \
+        --strip-components=1 \
+        -C "$NETSURF_SRC"
+
+    cd "$NETSURF_SRC"
+
+    msg_info "Compilando netsurf..." "Compiling netsurf..."
+
+    make -j"$BUILD_JOBS" \
+        PREFIX="$NETSURF_PREFIX" \
+        CFLAGS="-I$GUI_PREFIX/include" \
+        LDFLAGS="-L$GUI_PREFIX/lib"
+
+    if [[ ! -x "$NETSURF_SRC/netsurf" ]]; then
+
+        msg_error "netsurf não foi compilado." "netsurf was not compiled."
+
+        exit 1
+
+    fi
+
+    msg_info "netsurf compilado com sucesso." "netsurf compiled successfully."
+
+}
+
+# ------------------------------------------------------------
+
+# Build: pcmanfm (gerenciador de arquivos leve X11)
+
+# ------------------------------------------------------------
+
+build_pcmanfm() {
+
+    msg_info "Baixando pcmanfm $PCMANFM_VERSION..." "Downloading pcmanfm $PCMANFM_VERSION..."
+
+    mkdir -p "$(dirname "$PCMANFM_SRC")"
+
+    if [[ ! -f "$SOURCES/$PCMANFM_ARCHIVE" ]]; then
+
+        curl -fL --retry 3 "$PCMANFM_URL" \
+            -o "$SOURCES/$PCMANFM_ARCHIVE"
+
+    fi
+
+    if [[ "$PCMANFM_SHA256" != "SKIP" ]]; then
+
+        printf '%s  %s\n' "$PCMANFM_SHA256" "$SOURCES/$PCMANFM_ARCHIVE" |
+            sha256sum --check -
+
+    fi
+
+    rm -rf "$PCMANFM_SRC"
+
+    mkdir -p "$PCMANFM_SRC"
+
+    tar -xJf "$SOURCES/$PCMANFM_ARCHIVE" \
+        --strip-components=1 \
+        -C "$PCMANFM_SRC"
+
+    cd "$PCMANFM_SRC"
+
+    msg_info "Configurando pcmanfm..." "Configuring pcmanfm..."
+
+    ./configure \
+        --prefix="$PCMANFM_PREFIX" \
+        CFLAGS="-I$GUI_PREFIX/include" \
+        LDFLAGS="-L$GUI_PREFIX/lib"
+
+    msg_info "Compilando pcmanfm..." "Compiling pcmanfm..."
+
+    make -j"$BUILD_JOBS"
+
+    if [[ ! -x "$PCMANFM_SRC/pcmanfm" ]]; then
+
+        msg_error "pcmanfm não foi compilado." "pcmanfm was not compiled."
+
+        exit 1
+
+    fi
+
+    msg_info "pcmanfm compilado com sucesso." "pcmanfm compiled successfully."
+
+}
+
+# ------------------------------------------------------------
+
+# Build: leafpad (editor de texto leve X11)
+
+# ------------------------------------------------------------
+
+build_leafpad() {
+
+    msg_info "Baixando leafpad $LEAFPAD_VERSION..." "Downloading leafpad $LEAFPAD_VERSION..."
+
+    mkdir -p "$(dirname "$LEAFPAD_SRC")"
+
+    if [[ ! -f "$SOURCES/$LEAFPAD_ARCHIVE" ]]; then
+
+        curl -fL --retry 3 "$LEAFPAD_URL" \
+            -o "$SOURCES/$LEAFPAD_ARCHIVE"
+
+    fi
+
+    if [[ "$LEAFPAD_SHA256" != "SKIP" ]]; then
+
+        printf '%s  %s\n' "$LEAFPAD_SHA256" "$SOURCES/$LEAFPAD_ARCHIVE" |
+            sha256sum --check -
+
+    fi
+
+    rm -rf "$LEAFPAD_SRC"
+
+    mkdir -p "$LEAFPAD_SRC"
+
+    tar -xjf "$SOURCES/$LEAFPAD_ARCHIVE" \
+        --strip-components=1 \
+        -C "$LEAFPAD_SRC"
+
+    cd "$LEAFPAD_SRC"
+
+    msg_info "Configurando leafpad..." "Configuring leafpad..."
+
+    ./configure \
+        --prefix="$LEAFPAD_PREFIX" \
+        CFLAGS="-I$GUI_PREFIX/include" \
+        LDFLAGS="-L$GUI_PREFIX/lib"
+
+    msg_info "Compilando leafpad..." "Compiling leafpad..."
+
+    make -j"$BUILD_JOBS"
+
+    if [[ ! -x "$LEAFPAD_SRC/leafpad" ]]; then
+
+        msg_error "leafpad não foi compilado." "leafpad was not compiled."
+
+        exit 1
+
+    fi
+
+    msg_info "leafpad compilado com sucesso." "leafpad compiled successfully."
+
+}
+
+# ------------------------------------------------------------
+
 build_xterm
 
 build_xcalc
 
 build_xclock
+
+build_netsurf
+
+build_pcmanfm
+
+build_leafpad
 
 # ------------------------------------------------------------
 
@@ -2510,6 +2733,10 @@ install_jwm() {
         <Separator/>
         <Program icon="calc" label="xcalc">xcalc</Program>
         <Program icon="clock" label="xclock">xclock -digital -update 1</Program>
+        <Separator/>
+        <Program icon="web-browser" label="NetSurf">netsurf</Program>
+        <Program icon="system-file-manager" label="PCManFM">pcmanfm</Program>
+        <Program icon="accessories-text-editor" label="Leafpad">leafpad</Program>
         <Separator/>
         <Restart label="Restart" icon="reload"/>
         <Exit label="Exit" confirm="true" icon="exit"/>
@@ -3107,6 +3334,30 @@ install_graphical_apps() {
 
     install_xorg_elf_deps "$XCLOCK_SRC/xclock" || return 1
 
+    # netsurf
+
+    sudo install -D -o root -g root -m 0755 \
+        "$NETSURF_SRC/netsurf" \
+        "$ROOTFS/usr/bin/netsurf"
+
+    install_xorg_elf_deps "$NETSURF_SRC/netsurf" || return 1
+
+    # pcmanfm
+
+    sudo install -D -o root -g root -m 0755 \
+        "$PCMANFM_SRC/pcmanfm" \
+        "$ROOTFS/usr/bin/pcmanfm"
+
+    install_xorg_elf_deps "$PCMANFM_SRC/pcmanfm" || return 1
+
+    # leafpad
+
+    sudo install -D -o root -g root -m 0755 \
+        "$LEAFPAD_SRC/leafpad" \
+        "$ROOTFS/usr/bin/leafpad"
+
+    install_xorg_elf_deps "$LEAFPAD_SRC/leafpad" || return 1
+
     # Arquivos .desktop para integração com menus
 
     sudo install -d -o root -g root -m 0755 \
@@ -3143,6 +3394,39 @@ Exec=xclock -digital -update 1
 Icon=clock
 Type=Application
 Categories=Utility;
+EOF
+
+    sudo tee "$ROOTFS/usr/share/applications/netsurf.desktop" >/dev/null <<'EOF'
+[Desktop Entry]
+Name=NetSurf
+GenericName=Web Browser
+Comment=Lightweight web browser
+Exec=netsurf
+Icon=web-browser
+Type=Application
+Categories=Network;WebBrowser;
+EOF
+
+    sudo tee "$ROOTFS/usr/share/applications/pcmanfm.desktop" >/dev/null <<'EOF'
+[Desktop Entry]
+Name=PCManFM
+GenericName=File Manager
+Comment=File manager for X
+Exec=pcmanfm
+Icon=system-file-manager
+Type=Application
+Categories=System;FileManager;
+EOF
+
+    sudo tee "$ROOTFS/usr/share/applications/leafpad.desktop" >/dev/null <<'EOF'
+[Desktop Entry]
+Name=Leafpad
+GenericName=Text Editor
+Comment=Simple text editor
+Exec=leafpad
+Icon=accessories-text-editor
+Type=Application
+Categories=Utility;TextEditor;
 EOF
 
     msg_info "Aplicativos gráficos instalados." "Graphical apps installed."
