@@ -283,6 +283,53 @@ OPENRC_BUILD="$OPENRC_SRC/build"
 
 OPENRC_PREFIX="$PROJECT_DIR/build/deps/openrc"
 
+# ------------------------------------------------------------
+
+# Wi-Fi: regulatory database, firmware e ferramentas de usuário
+
+# ------------------------------------------------------------
+
+WIRELESS_REGDB_VERSION="20230315"
+
+WIRELESS_REGDB_ARCHIVE="wireless-regdb-${WIRELESS_REGDB_VERSION}.tar.xz"
+
+WIRELESS_REGDB_URL="https://www.kernel.org/pub/software/network/wireless-regdb/${WIRELESS_REGDB_ARCHIVE}"
+
+WIRELESS_REGDB_SHA256="SKIP"
+
+WIRELESS_REGDB_SRC="$PROJECT_DIR/build/wifi/wireless-regdb"
+
+WIRELESS_REGDB_PREFIX="$PROJECT_DIR/build/deps/wireless-regdb"
+
+WPA_SUPPLICANT_VERSION="2.10"
+
+WPA_SUPPLICANT_ARCHIVE="wpa_supplicant-${WPA_SUPPLICANT_VERSION}.tar.gz"
+
+WPA_SUPPLICANT_URL="https://w1.fi/releases/${WPA_SUPPLICANT_ARCHIVE}"
+
+WPA_SUPPLICANT_SHA256="SKIP"
+
+WPA_SUPPLICANT_SRC="$PROJECT_DIR/build/wifi/wpa_supplicant"
+
+WPA_SUPPLICANT_PREFIX="$PROJECT_DIR/build/deps/wpa-supplicant"
+
+IW_VERSION="6.6"
+
+IW_ARCHIVE="iw-${IW_VERSION}.tar.xz"
+
+IW_URL="https://www.kernel.org/pub/software/network/iw/${IW_ARCHIVE}"
+
+IW_SHA256="SKIP"
+
+IW_SRC="$PROJECT_DIR/build/wifi/iw"
+
+IW_PREFIX="$PROJECT_DIR/build/deps/iw"
+
+# Firmware de placas Wi-Fi comuns (copiado do linux-firmware upstream)
+
+WIFI_FIRMWARE_DIR="$ROOTFS/lib/firmware"
+
+
 # ncurses: dependência estática do htop
 
 NCURSES_VERSION="6.6"
@@ -1309,6 +1356,458 @@ EOF
 
 # ------------------------------------------------------------
 
+# Wi-Fi: wireless-regdb (regulatory database)
+
+# ------------------------------------------------------------
+
+build_wireless_regdb() {
+
+    msg_info "Baixando wireless-regdb $WIRELESS_REGDB_VERSION..." "Downloading wireless-regdb $WIRELESS_REGDB_VERSION..."
+
+    mkdir -p "$(dirname "$WIRELESS_REGDB_SRC")"
+
+    if [[ ! -f "$SOURCES/$WIRELESS_REGDB_ARCHIVE" ]]; then
+
+        curl -fL --retry 3 "$WIRELESS_REGDB_URL" \
+            -o "$SOURCES/$WIRELESS_REGDB_ARCHIVE"
+
+    fi
+
+    if [[ "$WIRELESS_REGDB_SHA256" != "SKIP" ]]; then
+
+        printf '%s  %s\n' "$WIRELESS_REGDB_SHA256" "$SOURCES/$WIRELESS_REGDB_ARCHIVE" |
+            sha256sum --check -
+
+    fi
+
+    rm -rf "$WIRELESS_REGDB_SRC"
+
+    mkdir -p "$WIRELESS_REGDB_SRC"
+
+    tar -xJf "$SOURCES/$WIRELESS_REGDB_ARCHIVE" \
+        --strip-components=1 \
+        -C "$WIRELESS_REGDB_SRC"
+
+    msg_info "wireless-regdb extraído." "wireless-regdb extracted."
+}
+
+# ------------------------------------------------------------
+
+# Wi-Fi: wpa_supplicant
+
+# ------------------------------------------------------------
+
+build_wpa_supplicant() {
+
+    msg_info "Baixando wpa_supplicant $WPA_SUPPLICANT_VERSION..." "Downloading wpa_supplicant $WPA_SUPPLICANT_VERSION..."
+
+    mkdir -p "$(dirname "$WPA_SUPPLICANT_SRC")"
+
+    if [[ ! -f "$SOURCES/$WPA_SUPPLICANT_ARCHIVE" ]]; then
+
+        curl -fL --retry 3 "$WPA_SUPPLICANT_URL" \
+            -o "$SOURCES/$WPA_SUPPLICANT_ARCHIVE"
+
+    fi
+
+    if [[ "$WPA_SUPPLICANT_SHA256" != "SKIP" ]]; then
+
+        printf '%s  %s\n' "$WPA_SUPPLICANT_SHA256" "$SOURCES/$WPA_SUPPLICANT_ARCHIVE" |
+            sha256sum --check -
+
+    fi
+
+    rm -rf "$WPA_SUPPLICANT_SRC"
+
+    mkdir -p "$WPA_SUPPLICANT_SRC"
+
+    tar -xzf "$SOURCES/$WPA_SUPPLICANT_ARCHIVE" \
+        --strip-components=1 \
+        -C "$WPA_SUPPLICANT_SRC"
+
+    cd "$WPA_SUPPLICANT_SRC"
+
+    msg_info "Compilando wpa_supplicant..." "Compiling wpa_supplicant..."
+
+    # O wpa_supplicant requer um arquivo .config para compilar.
+    # Copia o defconfig e habilita as opções essenciais via sed.
+    cp defconfig .config
+
+    for opt in \
+        CONFIG_CTRL_IFACE=y \
+        CONFIG_DEBUG_SYSLOG=y \
+        CONFIG_DEBUG_SYSLOG_FACILITY=LOG_DAEMON \
+        CONFIG_DRIVER_NL80211=y \
+        CONFIG_DRIVER_WEXT=y \
+        CONFIG_IPV6=y \
+        CONFIG_READLINE=y \
+        CONFIG_PEERKEY=y \
+        CONFIG_IEEE80211W=y \
+        CONFIG_IEEE80211R=y \
+        CONFIG_WPS=y \
+        CONFIG_WPS_STRICT=y \
+        CONFIG_P2P=y \
+        CONFIG_INTERWORKING=y \
+        CONFIG_HS20=y \
+        CONFIG_MBO=y \
+        CONFIG_OCV=y \
+        CONFIG_SAE=y \
+        CONFIG_OWE=y \
+        CONFIG_FILS=y \
+        CONFIG_AES_OMAC1=y \
+        CONFIG_SHA256=y \
+        CONFIG_SHA384=y \
+        CONFIG_SHA512=y \
+        CONFIG_GMK=y \
+        CONFIG_PMKSA_CACHE=y \
+        CONFIG_EAP=y \
+        CONFIG_EAP_MD5=y \
+        CONFIG_EAP_MSCHAPV2=y \
+        CONFIG_EAP_TLS=y \
+        CONFIG_EAP_PEAP=y \
+        CONFIG_EAP_TTLS=y \
+        CONFIG_EAP_SIM=y \
+        CONFIG_EAP_AKA=y \
+        CONFIG_EAP_AKA_PRIME=y \
+        CONFIG_EAP_FAST=y \
+        CONFIG_EAP_PSK=y \
+        CONFIG_EAP_SAKE=y \
+        CONFIG_EAP_GPSK=y \
+        CONFIG_EAP_GPSK_SHA256=y \
+        CONFIG_EAP_TNC=y \
+        CONFIG_EAP_IKEV2=y \
+        CONFIG_EAP_PAX=y \
+        CONFIG_PKCS12=y \
+        CONFIG_SMARTCARD=y \
+        CONFIG_HISI_WPA=y \
+        CONFIG_AP=y \
+        CONFIG_MESH=y \
+        CONFIG_WNM=y \
+        CONFIG_RSN_EXPERIMENTAL=y \
+        CONFIG_IBSS_RSN=y ; do
+
+        key="${opt%%=*}"
+
+        value="${opt##*=}"
+
+        if grep -q "^${key}=" .config; then
+
+            sed -i "s/^${key}=.*/${key}=${value}/" .config
+
+        else
+
+            echo "${key}=${value}" >> .config
+
+        fi
+
+    done
+
+    make -j"$BUILD_JOBS" \
+        BINDIR=/usr/sbin \
+        LIBDIR=/usr/lib 
+    if [[ ! -x "$WPA_SUPPLICANT_SRC/wpa_supplicant" ]]; then
+
+        msg_error "wpa_supplicant não foi compilado." "wpa_supplicant was not compiled."
+
+        exit 1
+
+    fi
+
+    msg_info "wpa_supplicant compilado com sucesso." "wpa_supplicant compiled successfully."
+}
+
+# ------------------------------------------------------------
+
+# Wi-Fi: iw
+
+# ------------------------------------------------------------
+
+build_iw() {
+
+    msg_info "Baixando iw $IW_VERSION..." "Downloading iw $IW_VERSION..."
+
+    mkdir -p "$(dirname "$IW_SRC")"
+
+    if [[ ! -f "$SOURCES/$IW_ARCHIVE" ]]; then
+
+        curl -fL --retry 3 "$IW_URL" \
+            -o "$SOURCES/$IW_ARCHIVE"
+
+    fi
+
+    if [[ "$IW_SHA256" != "SKIP" ]]; then
+
+        printf '%s  %s\n' "$IW_SHA256" "$SOURCES/$IW_ARCHIVE" |
+            sha256sum --check -
+
+    fi
+
+    rm -rf "$IW_SRC"
+
+    mkdir -p "$IW_SRC"
+
+    tar -xJf "$SOURCES/$IW_ARCHIVE" \
+        --strip-components=1 \
+        -C "$IW_SRC"
+
+    cd "$IW_SRC"
+
+    msg_info "Compilando iw..." "Compiling iw..."
+
+    make -j"$BUILD_JOBS" \
+        PREFIX=/usr \
+        SBINDIR=/usr/sbin
+
+    if [[ ! -x "$IW_SRC/iw" ]]; then
+
+        msg_error "iw não foi compilado." "iw was not compiled."
+
+        exit 1
+
+    fi
+
+    msg_info "iw compilado com sucesso." "iw compiled successfully."
+}
+
+# ------------------------------------------------------------
+
+# Wi-Fi: instalação de firmware e regulatory.db
+
+# ------------------------------------------------------------
+
+install_wifi_firmware() {
+
+    msg_info "Instalando firmware e regulatory.db do Wi-Fi..." "Installing Wi-Fi firmware and regulatory.db..."
+
+    sudo mkdir -p "$WIFI_FIRMWARE_DIR"
+
+    # regulatory.db do wireless-regdb
+
+    if [[ -f "$WIRELESS_REGDB_SRC/regulatory.db" ]]; then
+
+        sudo install -D -o root -g root -m 0644 \
+            "$WIRELESS_REGDB_SRC/regulatory.db" \
+            "$WIFI_FIRMWARE_DIR/regulatory.db"
+
+        sudo install -D -o root -g root -m 0644 \
+            "$WIRELESS_REGDB_SRC/regulatory.db.p7s" \
+            "$WIFI_FIRMWARE_DIR/regulatory.db.p7s"
+
+        msg_info "regulatory.db instalado." "regulatory.db installed."
+
+    else
+
+        msg_warn "regulatory.db não encontrado em wireless-regdb" "regulatory.db not found in wireless-regdb"
+
+    fi
+
+    # Firmware de placas comuns (cópia do host ou de linux-firmware)
+
+    local firmware_src="/lib/firmware"
+
+    local fw_files=(
+        "ath9k_htc.fw"
+        "ar9271.fw"
+        "htc_9271.fw"
+        "iwlwifi-3160-*.ucode"
+        "iwlwifi-3168-*.ucode"
+        "iwlwifi-7260-*.ucode"
+        "iwlwifi-7265-*.ucode"
+        "iwlwifi-8000C-*.ucode"
+        "iwlwifi-8265-*.ucode"
+        "rtl8188eu_fw.bin"
+        "rtl8192cufw.bin"
+        "rtl8192cu_fw.bin"
+        "rtl8xxxu_fw.bin"
+    )
+
+    for fw_pattern in "${fw_files[@]}"; do
+
+        if compgen -G "$firmware_src/$fw_pattern" > /dev/null 2>&1; then
+
+            for fw_file in $firmware_src/$fw_pattern; do
+
+                local fw_name="$(basename "$fw_file")"
+
+                sudo install -D -o root -g root -m 0644 \
+                    "$fw_file" \
+                    "$WIFI_FIRMWARE_DIR/$fw_name"
+
+            done
+
+            msg_info "Firmware instalado: $fw_pattern" "Firmware installed: $fw_pattern"
+
+        fi
+
+    done
+
+    msg_info "Firmware Wi-Fi instalado." "Wi-Fi firmware installed."
+}
+
+# ------------------------------------------------------------
+
+# Wi-Fi: instalação de binários no rootfs
+
+# ------------------------------------------------------------
+
+install_wifi_binaries() {
+
+    msg_info "Instalando binários Wi-Fi no rootfs..." "Installing Wi-Fi binaries in rootfs..."
+
+    # wpa_supplicant e wpa_cli
+
+    if [[ -x "$WPA_SUPPLICANT_SRC/wpa_supplicant" ]]; then
+
+        sudo install -D -o root -g root -m 0755 \
+            "$WPA_SUPPLICANT_SRC/wpa_supplicant" \
+            "$ROOTFS/usr/sbin/wpa_supplicant"
+
+        if [[ -x "$WPA_SUPPLICANT_SRC/wpa_cli/wpa_cli" ]]; then
+
+            sudo install -D -o root -g root -m 0755 \
+                "$WPA_SUPPLICANT_SRC/wpa_cli/wpa_cli" \
+                "$ROOTFS/usr/sbin/wpa_cli"
+
+        fi
+
+        msg_info "wpa_supplicant instalado." "wpa_supplicant installed."
+
+    else
+
+        msg_error "wpa_supplicant binário não encontrado." "wpa_supplicant binary not found."
+
+        return 1
+
+    fi
+
+    # iw
+
+    if [[ -x "$IW_SRC/iw" ]]; then
+
+        sudo install -D -o root -g root -m 0755 \
+            "$IW_SRC/iw" \
+            "$ROOTFS/usr/sbin/iw"
+
+        msg_info "iw instalado." "iw installed."
+
+    else
+
+        msg_error "iw binário não encontrado." "iw binary not found."
+
+        return 1
+
+    fi
+
+    msg_info "Binários Wi-Fi instalados." "Wi-Fi binaries installed."
+}
+
+# ------------------------------------------------------------
+
+# Wi-Fi: serviço OpenRC para wpa_supplicant
+
+# ------------------------------------------------------------
+
+install_wifi_service() {
+
+    msg_info "Configurando serviço OpenRC Wi-Fi (wpa_supplicant)..." "Configuring OpenRC Wi-Fi service (wpa_supplicant)..."
+
+    sudo install -d -o root -g root -m 0755 \
+        "$ROOTFS/etc/init.d" \
+        "$ROOTFS/etc/conf.d" \
+        "$ROOTFS/etc/runlevels/default" \
+        "$ROOTFS/etc/wpa_supplicant"
+
+    # Arquivo de configuração de exemplo
+
+    sudo tee "$ROOTFS/etc/wpa_supplicant/wpa_supplicant.conf" >/dev/null <<'EOF'
+ctrl_interface=/run/wpa_supplicant
+update_config=1
+
+# Exemplo de rede WPA2-PSK (edite com suas credenciais):
+# network={
+#     ssid="SUA_REDE"
+#     psk="SUA_SENHA"
+#     key_mgmt=WPA-PSK
+# }
+
+# Exemplo de rede aberta:
+# network={
+#     ssid="SUA_REDE_ABERTA"
+#     key_mgmt=NONE
+# }
+EOF
+
+    sudo chown root:root "$ROOTFS/etc/wpa_supplicant/wpa_supplicant.conf"
+
+    sudo chmod 0644 "$ROOTFS/etc/wpa_supplicant/wpa_supplicant.conf"
+
+    # Serviço OpenRC wpa_supplicant
+
+    sudo tee "$ROOTFS/etc/init.d/wpa_supplicant" >/dev/null <<'EOF'
+#!/sbin/openrc-run
+
+description="Wi-Fi client via wpa_supplicant"
+
+depend() {
+    after udev
+    before net
+    before network
+}
+
+start() {
+    local iface="${WIFI_IFACE:-wlan0}"
+    local conf="${WIFI_CONF:-/etc/wpa_supplicant/wpa_supplicant.conf}"
+
+    ebegin "Starting Wi-Fi on $iface"
+
+    if [ ! -f "$conf" ]; then
+        eend 1
+        echo "Arquivo de configuração $conf não encontrado." >&2
+        echo "Edite /etc/wpa_supplicant/wpa_supplicant.conf com suas credenciais." >&2
+        return 1
+    fi
+
+    mkdir -p /run/wpa_supplicant
+
+    /usr/sbin/wpa_supplicant -B -i "$iface" -c "$conf" \
+        -P /run/wpa_supplicant.pid
+
+    eend $?
+}
+
+stop() {
+    local iface="${WIFI_IFACE:-wlan0}"
+
+    ebegin "Stopping Wi-Fi on $iface"
+
+    if [ -f /run/wpa_supplicant.pid ]; then
+
+        kill "$(cat /run/wpa_supplicant.pid)" 2>/dev/null || true
+
+        rm -f /run/wpa_supplicant.pid
+
+    fi
+
+    eend 0
+}
+EOF
+
+    sudo chown root:root "$ROOTFS/etc/init.d/wpa_supplicant"
+
+    sudo chmod 0755 "$ROOTFS/etc/init.d/wpa_supplicant"
+
+    if [[ ! -e "$ROOTFS/etc/runlevels/default/wpa_supplicant" ]]; then
+
+        sudo ln -s "../../init.d/wpa_supplicant" \
+            "$ROOTFS/etc/runlevels/default/wpa_supplicant"
+
+    fi
+
+    msg_info "Serviço Wi-Fi habilitado no runlevel default." "Wi-Fi service enabled in default runlevel."
+}
+
+# ------------------------------------------------------------
+
 # Compilação
 
 # ------------------------------------------------------------
@@ -1322,6 +1821,18 @@ build_openrc
 build_doas
 
 build_htop_static
+
+# ------------------------------------------------------------
+
+# Build: Wi-Fi
+
+# ------------------------------------------------------------
+
+build_wireless_regdb
+
+build_wpa_supplicant
+
+build_iw
 
 # ------------------------------------------------------------
 
@@ -2740,6 +3251,18 @@ ln -sf busybox "$ROOTFS/bin/sh"
 install_getty_runtime
 install_network_service
 
+# ------------------------------------------------------------
+
+# Wi-Fi: firmware, binários e serviço OpenRC
+
+# ------------------------------------------------------------
+
+install_wifi_firmware
+
+install_wifi_binaries
+
+install_wifi_service
+
 msg_info "Applets instalados: $(find "$ROOTFS/bin" -type l | wc -l)" "Applets installed: $(find "$ROOTFS/bin" -type l | wc -l)"
 
 # ------------------------------------------------------------
@@ -2876,7 +3399,7 @@ echo
 
 # ------------------------------------------------------------
 
-for mod in squashfs overlay loop; do
+for mod in squashfs overlay loop cfg80211 mac80211 ath9k iwlwifi rtl8xxxu; do
 
     /sbin/insmod /lib/modules/$(uname -r)/${mod}.ko 2>/dev/null || true
 
@@ -3391,7 +3914,7 @@ if grep -qx 'CONFIG_MODULES=y' "$KERNEL_SRC_DIR/.config" 2>/dev/null; then
 
         sudo mkdir -p "$INITRAMFS_ROOT/lib/modules/$KERNEL_RELEASE"
 
-        for mod in squashfs.ko overlay.ko loop.ko; do
+        for mod in squashfs.ko overlay.ko loop.ko cfg80211.ko mac80211.ko ath9k.ko iwlwifi.ko rtl8xxxu.ko; do
 
             if [[ -f "$MODULES_DIR/$mod" ]]; then
 
