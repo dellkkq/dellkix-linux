@@ -79,6 +79,51 @@ esac
 export DELLKIX_LANG
 
 # ------------------------------------------------------------
+# Seleção de método de autenticação (sudo vs pkexec)
+# ------------------------------------------------------------
+DELLKIX_AUTH_METHOD="${DELLKIX_AUTH_METHOD:-sudo}"
+
+if [[ -z "${DELLKIX_AUTH_METHOD_SELECTED:-}" ]]; then
+    echo
+    echo "======================================"
+    echo "  Dellkix Builder - Modo de Autenticação"
+    echo "======================================"
+    echo
+    echo "[1] sudo (terminal)"
+    echo "[2] pkexec (graphical)"
+    echo
+    read -r -p "$(msg "Método: [1/2] " "Method: [1/2] ")" auth_choice
+
+    case "$auth_choice" in
+        1)
+            DELLKIX_AUTH_METHOD="sudo"
+            ;;
+        2)
+            DELLKIX_AUTH_METHOD="pkexec"
+            ;;
+        *)
+            DELLKIX_AUTH_METHOD="sudo"
+            ;;
+    esac
+
+    export DELLKIX_AUTH_METHOD
+    export DELLKIX_AUTH_METHOD_SELECTED=1
+fi
+
+# ------------------------------------------------------------
+# Função wrapper para execução com privilégios
+# ------------------------------------------------------------
+run_privileged() {
+    if [[ "$DELLKIX_AUTH_METHOD" == "pkexec" ]]; then
+        pkexec "$@"
+    else
+        sudo "$@"
+    fi
+}
+
+export -f run_privileged 2>/dev/null || true
+
+# ------------------------------------------------------------
 # Textos localizados para arquivos de sistema gerados
 # ------------------------------------------------------------
 
@@ -1256,7 +1301,7 @@ install_getty_runtime() {
         return 1
     }
 
-    sudo install -d -o root -g root -m 0755 \
+    run_privileged install -d -o root -g root -m 0755 \
         "$ROOTFS/etc/init.d" \
         "$ROOTFS/etc/runlevels/sysinit" \
         "$ROOTFS/etc/runlevels/boot" \
@@ -1265,12 +1310,12 @@ install_getty_runtime() {
 
     msg_info "Criando banner e limpeza do console..." "Creating banner and clearing console..."
 
-    sudo install -d -o root -g root -m 0755 \
+    run_privileged install -d -o root -g root -m 0755 \
         "$ROOTFS/etc"
 
     # Limpa a tela antes de exibir o banner.
     printf '%b' '\033[H\033[2J' |
-        sudo tee "$ROOTFS/etc/issue" >/dev/null
+        run_privileged tee "$ROOTFS/etc/issue" >/dev/null
 
     if [[ "$DEMO" == "1" ]]; then
         if [[ "$DELLKIX_LANG" == "en" ]]; then
@@ -1278,7 +1323,7 @@ install_getty_runtime() {
         else
             DEMO_WARN="$TXT_DEMO_WARNING_PT"
         fi
-        sudo tee -a "$ROOTFS/etc/issue" >/dev/null <<EOF
+        run_privileged tee -a "$ROOTFS/etc/issue" >/dev/null <<EOF
 
    ____       _ _ _    _
   |  _ \  ___| | | | _(_)_  __
@@ -1292,7 +1337,7 @@ install_getty_runtime() {
 
 EOF
     else
-        sudo tee -a "$ROOTFS/etc/issue" >/dev/null <<'EOF'
+        run_privileged tee -a "$ROOTFS/etc/issue" >/dev/null <<'EOF'
 
    ____       _ _ _    _
   |  _ \  ___| | | | _(_)_  __
@@ -1305,8 +1350,8 @@ EOF
 EOF
     fi
 
-    sudo chown root:root "$ROOTFS/etc/issue"
-    sudo chmod 0644 "$ROOTFS/etc/issue"
+    run_privileged chown root:root "$ROOTFS/etc/issue"
+    run_privileged chmod 0644 "$ROOTFS/etc/issue"
 
     for tty in tty1 tty2 tty3; do
         service="getty.$tty"
@@ -1320,7 +1365,7 @@ EOF
             getty_args="getty -L -f /etc/issue 115200 $tty vt100"
         fi
 
-        sudo tee "$script" >/dev/null <<EOF
+        run_privileged tee "$script" >/dev/null <<EOF
 #!/sbin/openrc-run
 # ${TXT_GETTY_COMMENT}$tty.
 description="Dellkix getty on $tty"
@@ -1330,11 +1375,11 @@ supervisor=supervise-daemon
 respawn_delay=1
 respawn_max=0
 EOF
-        sudo chown root:root "$script"
-        sudo chmod 0755 "$script"
+        run_privileged chown root:root "$script"
+        run_privileged chmod 0755 "$script"
 
         if [[ ! -e "$ROOTFS/etc/runlevels/default/$service" ]]; then
-            sudo ln -s "../../init.d/$service" \
+            run_privileged ln -s "../../init.d/$service" \
                 "$ROOTFS/etc/runlevels/default/$service"
         fi
     done
@@ -1352,12 +1397,12 @@ install_network_service() {
 
     msg_info "Configurando serviço de rede OpenRC (DHCP via udhcpc)..." "Configuring OpenRC network service (DHCP via udhcpc)..."
 
-    sudo install -d -o root -g root -m 0755 \
+    run_privileged install -d -o root -g root -m 0755 \
         "$ROOTFS/etc/init.d" \
         "$ROOTFS/etc/conf.d" \
         "$ROOTFS/etc/runlevels/default"
 
-    sudo tee "$ROOTFS/etc/init.d/network" >/dev/null <<'EOF'
+    run_privileged tee "$ROOTFS/etc/init.d/network" >/dev/null <<'EOF'
 #!/sbin/openrc-run
 
 description="Dellkix network interface (DHCP via udhcpc)"
@@ -1385,11 +1430,11 @@ stop() {
 }
 EOF
 
-    sudo chown root:root "$ROOTFS/etc/init.d/network"
-    sudo chmod 0755 "$ROOTFS/etc/init.d/network"
+    run_privileged chown root:root "$ROOTFS/etc/init.d/network"
+    run_privileged chmod 0755 "$ROOTFS/etc/init.d/network"
 
     if [[ ! -e "$ROOTFS/etc/runlevels/default/network" ]]; then
-        sudo ln -s "../../init.d/network" \
+        run_privileged ln -s "../../init.d/network" \
             "$ROOTFS/etc/runlevels/default/network"
     fi
 
@@ -1621,17 +1666,17 @@ install_wifi_firmware() {
 
     msg_info "Instalando firmware e regulatory.db do Wi-Fi..." "Installing Wi-Fi firmware and regulatory.db..."
 
-    sudo mkdir -p "$WIFI_FIRMWARE_DIR"
+    run_privileged mkdir -p "$WIFI_FIRMWARE_DIR"
 
     # regulatory.db do wireless-regdb
 
     if [[ -f "$WIRELESS_REGDB_SRC/regulatory.db" ]]; then
 
-        sudo install -D -o root -g root -m 0644 \
+        run_privileged install -D -o root -g root -m 0644 \
             "$WIRELESS_REGDB_SRC/regulatory.db" \
             "$WIFI_FIRMWARE_DIR/regulatory.db"
 
-        sudo install -D -o root -g root -m 0644 \
+        run_privileged install -D -o root -g root -m 0644 \
             "$WIRELESS_REGDB_SRC/regulatory.db.p7s" \
             "$WIFI_FIRMWARE_DIR/regulatory.db.p7s"
 
@@ -1671,7 +1716,7 @@ install_wifi_firmware() {
 
                 local fw_name="$(basename "$fw_file")"
 
-                sudo install -D -o root -g root -m 0644 \
+                run_privileged install -D -o root -g root -m 0644 \
                     "$fw_file" \
                     "$WIFI_FIRMWARE_DIR/$fw_name"
 
@@ -1700,13 +1745,13 @@ install_wifi_binaries() {
 
     if [[ -x "$WPA_SUPPLICANT_SRC/wpa_supplicant" ]]; then
 
-        sudo install -D -o root -g root -m 0755 \
+        run_privileged install -D -o root -g root -m 0755 \
             "$WPA_SUPPLICANT_SRC/wpa_supplicant" \
             "$ROOTFS/usr/sbin/wpa_supplicant"
 
         if [[ -x "$WPA_SUPPLICANT_SRC/wpa_cli/wpa_cli" ]]; then
 
-            sudo install -D -o root -g root -m 0755 \
+            run_privileged install -D -o root -g root -m 0755 \
                 "$WPA_SUPPLICANT_SRC/wpa_cli/wpa_cli" \
                 "$ROOTFS/usr/sbin/wpa_cli"
 
@@ -1726,7 +1771,7 @@ install_wifi_binaries() {
 
     if [[ -x "$IW_SRC/iw" ]]; then
 
-        sudo install -D -o root -g root -m 0755 \
+        run_privileged install -D -o root -g root -m 0755 \
             "$IW_SRC/iw" \
             "$ROOTFS/usr/sbin/iw"
 
@@ -1753,7 +1798,7 @@ install_wifi_service() {
 
     msg_info "Configurando serviço OpenRC Wi-Fi (wpa_supplicant)..." "Configuring OpenRC Wi-Fi service (wpa_supplicant)..."
 
-    sudo install -d -o root -g root -m 0755 \
+    run_privileged install -d -o root -g root -m 0755 \
         "$ROOTFS/etc/init.d" \
         "$ROOTFS/etc/conf.d" \
         "$ROOTFS/etc/runlevels/default" \
@@ -1761,7 +1806,7 @@ install_wifi_service() {
 
     # Arquivo de configuração de exemplo
 
-    sudo tee "$ROOTFS/etc/wpa_supplicant/wpa_supplicant.conf" >/dev/null <<'EOF'
+    run_privileged tee "$ROOTFS/etc/wpa_supplicant/wpa_supplicant.conf" >/dev/null <<'EOF'
 ctrl_interface=/run/wpa_supplicant
 update_config=1
 
@@ -1779,13 +1824,13 @@ update_config=1
 # }
 EOF
 
-    sudo chown root:root "$ROOTFS/etc/wpa_supplicant/wpa_supplicant.conf"
+    run_privileged chown root:root "$ROOTFS/etc/wpa_supplicant/wpa_supplicant.conf"
 
-    sudo chmod 0644 "$ROOTFS/etc/wpa_supplicant/wpa_supplicant.conf"
+    run_privileged chmod 0644 "$ROOTFS/etc/wpa_supplicant/wpa_supplicant.conf"
 
     # Serviço OpenRC wpa_supplicant
 
-    sudo tee "$ROOTFS/etc/init.d/wpa_supplicant" >/dev/null <<'EOF'
+    run_privileged tee "$ROOTFS/etc/init.d/wpa_supplicant" >/dev/null <<'EOF'
 #!/sbin/openrc-run
 
 description="Wi-Fi client via wpa_supplicant"
@@ -1834,13 +1879,13 @@ stop() {
 }
 EOF
 
-    sudo chown root:root "$ROOTFS/etc/init.d/wpa_supplicant"
+    run_privileged chown root:root "$ROOTFS/etc/init.d/wpa_supplicant"
 
-    sudo chmod 0755 "$ROOTFS/etc/init.d/wpa_supplicant"
+    run_privileged chmod 0755 "$ROOTFS/etc/init.d/wpa_supplicant"
 
     if [[ ! -e "$ROOTFS/etc/runlevels/default/wpa_supplicant" ]]; then
 
-        sudo ln -s "../../init.d/wpa_supplicant" \
+        run_privileged ln -s "../../init.d/wpa_supplicant" \
             "$ROOTFS/etc/runlevels/default/wpa_supplicant"
 
     fi
@@ -2254,7 +2299,7 @@ msg_info "Limpando rootfs anterior..." "Cleaning previous rootfs..."
 
 if [[ -d "$ROOTFS" ]]; then
 
-    sudo rm -rf -- "$ROOTFS"
+    run_privileged rm -rf -- "$ROOTFS"
 
 fi
 
@@ -2314,7 +2359,7 @@ chmod 0644 "$ROOTFS/etc/fstab"
 
 msg_info "Instalando OpenDoas no rootfs..." "Installing OpenDoas in rootfs..."
 
-sudo install -D -o root -g root -m 4755 \
+run_privileged install -D -o root -g root -m 4755 \
     "$DOAS_BIN" \
     "$ROOTFS/usr/bin/doas"
 
@@ -2323,16 +2368,16 @@ msg_info "Configurando permissões de escalonamento..." "Configuring escalation 
 if [[ "$DEMO" == "1" ]]; then
     # Modo DEMO: operador pode virar root sem senha (apenas para testes isolados)
     printf '%s\n' 'permit operator as root' |
-        sudo tee "$DOAS_CONFIG" >/dev/null
+        run_privileged tee "$DOAS_CONFIG" >/dev/null
 else
     # Modo padrão: requer senha do target (root), grupo wheel, persistência opcional
     printf '%s\n' 'permit persist :wheel as root' |
-        sudo tee "$DOAS_CONFIG" >/dev/null
+        run_privileged tee "$DOAS_CONFIG" >/dev/null
 fi
 
-sudo chown root:root "$DOAS_CONFIG"
+run_privileged chown root:root "$DOAS_CONFIG"
 
-sudo chmod 0400 "$DOAS_CONFIG"
+run_privileged chmod 0400 "$DOAS_CONFIG"
 
 msg_info "Validando integração do OpenDoas..." "Validating OpenDoas integration..."
 
@@ -2380,14 +2425,14 @@ if [[ ! -d "$OPENRC_STAGE/usr" ]]; then
 
 fi
 
-sudo cp -a "$OPENRC_STAGE"/. "$ROOTFS"/
+run_privileged cp -a "$OPENRC_STAGE"/. "$ROOTFS"/
 
 # Corrigir runlevel do serviço local (após staging copiado, evita duplicação boot/default)
 if [[ -L "$ROOTFS/etc/runlevels/default/local" ]]; then
-    sudo rm "$ROOTFS/etc/runlevels/default/local"
+    run_privileged rm "$ROOTFS/etc/runlevels/default/local"
 fi
 if [[ ! -e "$ROOTFS/etc/runlevels/boot/local" ]]; then
-    sudo ln -s ../../init.d/local "$ROOTFS/etc/runlevels/boot/local"
+    run_privileged ln -s ../../init.d/local "$ROOTFS/etc/runlevels/boot/local"
 fi
 
 # GRUB e os scripts de serviço usam /sbin/openrc-init e /sbin/openrc-run.
@@ -2416,7 +2461,7 @@ for tool in openrc-init openrc-run; do
 
             relative_target="${source_path#"$ROOTFS"/}"
 
-            sudo ln -s "../$relative_target" "$ROOTFS/sbin/$tool"
+            run_privileged ln -s "../$relative_target" "$ROOTFS/sbin/$tool"
 
         fi
 
@@ -2431,11 +2476,11 @@ msg_info "O /init atual permanece como fallback." "The current /init remains as 
 install_sysctl_runtime() {
     msg_info "Configurando serviço sysctl para BusyBox..." "Configuring BusyBox sysctl service..."
 
-    sudo install -d -o root -g root -m 0755 \
+    run_privileged install -d -o root -g root -m 0755 \
         "$ROOTFS/etc/init.d" \
         "$ROOTFS/etc/conf.d"
 
-    sudo tee "$ROOTFS/etc/init.d/sysctl" >/dev/null <<'EOF'
+    run_privileged tee "$ROOTFS/etc/init.d/sysctl" >/dev/null <<'EOF'
 #!/sbin/openrc-run
 
 description="Apply kernel parameters from /etc/sysctl.conf"
@@ -2458,10 +2503,10 @@ start() {
 }
 EOF
 
-    sudo chown root:root "$ROOTFS/etc/init.d/sysctl"
-    sudo chmod 0755 "$ROOTFS/etc/init.d/sysctl"
+    run_privileged chown root:root "$ROOTFS/etc/init.d/sysctl"
+    run_privileged chmod 0755 "$ROOTFS/etc/init.d/sysctl"
 
-    sudo tee "$ROOTFS/etc/sysctl.conf" >/dev/null <<EOF
+    run_privileged tee "$ROOTFS/etc/sysctl.conf" >/dev/null <<EOF
     # Dellkix GNU/Linux 0.4
     # $TXT_SYSCTL_CONF_COMMENT1
 
@@ -2480,8 +2525,8 @@ EOF
     net.ipv4.tcp_syncookies = 1
 EOF
 
-    sudo chown root:root "$ROOTFS/etc/sysctl.conf"
-    sudo chmod 0644 "$ROOTFS/etc/sysctl.conf"
+    run_privileged chown root:root "$ROOTFS/etc/sysctl.conf"
+    run_privileged chmod 0644 "$ROOTFS/etc/sysctl.conf"
 
     msg_info "Serviço sysctl compatível com BusyBox instalado." "BusyBox-compatible sysctl service installed."
 
@@ -2503,11 +2548,11 @@ if [[ ! -x "$HTOP_PREFIX/bin/htop" ]]; then
 
 fi
 
-sudo install -D -o root -g root -m 0755 \
+run_privileged install -D -o root -g root -m 0755 \
     "$HTOP_PREFIX/bin/htop" \
     "$ROOTFS/usr/bin/htop"
 
-sudo install -D -o root -g root -m 0644 \
+run_privileged install -D -o root -g root -m 0644 \
     "$NCURSES_PREFIX/share/terminfo/l/linux" \
     "$ROOTFS/usr/share/terminfo/l/linux"
 
@@ -2579,7 +2624,7 @@ install_xorg_elf_deps() {
 
             if [[ ! -f "$target" ]]; then
 
-                sudo install -D -o root -g root -m 0644 \
+                run_privileged install -D -o root -g root -m 0644 \
                     "$source" "$target"
 
             fi
@@ -2606,21 +2651,21 @@ install_xinit_runtime() {
 
         fi
 
-        sudo install -D -o root -g root -m 0755 \
+        run_privileged install -D -o root -g root -m 0755 \
             "/usr/bin/$bin" "$ROOTFS/usr/bin/$bin"
 
         install_xorg_elf_deps "/usr/bin/$bin" || return 1
 
     done
 
-    sudo install -D -o root -g root -m 0755 \
+    run_privileged install -D -o root -g root -m 0755 \
         /usr/bin/startx "$ROOTFS/usr/bin/startx"
 
     # O startx do Arch aponta por padrão para /usr/bin/X.
 
     # No Dellkix, o executável instalado é /usr/bin/Xorg.
 
-    sudo sed -i \
+    run_privileged sed -i \
         's|xserver="${exec_prefix}/bin/X"|xserver="${exec_prefix}/bin/Xorg"|' \
         "$ROOTFS/usr/bin/startx"
 
@@ -2628,7 +2673,7 @@ install_xinit_runtime() {
 
     if [[ -x /usr/bin/mcookie ]]; then
 
-        sudo install -D -o root -g root -m 0755 \
+        run_privileged install -D -o root -g root -m 0755 \
             /usr/bin/mcookie "$ROOTFS/usr/bin/mcookie"
 
         install_xorg_elf_deps /usr/bin/mcookie || return 1
@@ -2637,18 +2682,18 @@ install_xinit_runtime() {
 
     # Configuração mínima do servidor X.
 
-    sudo install -d "$ROOTFS/etc/X11/xinit"
+    run_privileged install -d "$ROOTFS/etc/X11/xinit"
 
-    sudo tee "$ROOTFS/etc/X11/xinit/xserverrc" >/dev/null <<'EOF'
+    run_privileged tee "$ROOTFS/etc/X11/xinit/xserverrc" >/dev/null <<'EOF'
 #!/bin/sh
 
 exec /usr/bin/Xorg -nolisten tcp "$@"
 
 EOF
 
-    sudo chmod 0755 "$ROOTFS/etc/X11/xinit/xserverrc"
+    run_privileged chmod 0755 "$ROOTFS/etc/X11/xinit/xserverrc"
 
-    sudo tee "$ROOTFS/home/operator/.xinitrc" >/dev/null <<'EOF'
+    run_privileged tee "$ROOTFS/home/operator/.xinitrc" >/dev/null <<'EOF'
 #!/bin/sh
 
 export TERMINFO=/usr/share/terminfo
@@ -2657,16 +2702,16 @@ exec /usr/bin/jwm
 
 EOF
 
-    sudo chown 1000:1000 "$ROOTFS/home/operator/.xinitrc"
+    run_privileged chown 1000:1000 "$ROOTFS/home/operator/.xinitrc"
 
-    sudo chmod 0755 "$ROOTFS/home/operator/.xinitrc"
+    run_privileged chmod 0755 "$ROOTFS/home/operator/.xinitrc"
 
     # Corrige a canonicalização do display usada pelo xauth.
 
     if ! grep -qF 'for displayname in "$authdisplay" "$hostname/unix$authdisplay"; do' \
         "$ROOTFS/usr/bin/startx"; then
 
-        sudo sed -i \
+        run_privileged sed -i \
             's|for displayname in \$authdisplay \$hostname\$authdisplay; do|for displayname in "$authdisplay" "$hostname/unix$authdisplay"; do|' \
             "$ROOTFS/usr/bin/startx"
 
@@ -2685,16 +2730,16 @@ EOF
 
     # Sessão gráfica-first: após autologin, iniciar startx automaticamente
     # para que o JWM suba sem o usuário digitar qualquer comando.
-    sudo tee "$ROOTFS/home/operator/.bash_profile" >/dev/null <<'EOF'
+    run_privileged tee "$ROOTFS/home/operator/.bash_profile" >/dev/null <<'EOF'
 # Iniciar sessão gráfica automaticamente após o login
 if [ -z "$DISPLAY" ] && [ "$XDG_VTNR" = 1 ]; then
     exec startx
 fi
 EOF
 
-    sudo chown 1000:1000 "$ROOTFS/home/operator/.bash_profile"
+    run_privileged chown 1000:1000 "$ROOTFS/home/operator/.bash_profile"
 
-    sudo chmod 0644 "$ROOTFS/home/operator/.bash_profile"
+    run_privileged chmod 0644 "$ROOTFS/home/operator/.bash_profile"
 
 }
 
@@ -2720,10 +2765,10 @@ install_jwm() {
 
     fi
 
-    sudo cp -a "$stage/usr/." "$ROOTFS/usr/"
+    run_privileged cp -a "$stage/usr/." "$ROOTFS/usr/"
 
     # Menu JWM simplificado: apenas aplicativos realmente instalados
-    sudo tee "$ROOTFS/etc/system.jwmrc" >/dev/null <<'EOF'
+    run_privileged tee "$ROOTFS/etc/system.jwmrc" >/dev/null <<'EOF'
 <?xml version="1.0"?>
 <JWM>
 
@@ -2967,26 +3012,26 @@ install_xkb_runtime() {
 
     fi
 
-    sudo mkdir -p "$ROOTFS/usr/share/X11"
+    run_privileged mkdir -p "$ROOTFS/usr/share/X11"
 
-    sudo cp -a "$xkb_data" "$ROOTFS/usr/share/X11/"
+    run_privileged cp -a "$xkb_data" "$ROOTFS/usr/share/X11/"
 
     if [[ -d "$xkb_extra" ]]; then
 
-        sudo cp -a "$xkb_extra" "$ROOTFS/usr/share/"
+        run_privileged cp -a "$xkb_extra" "$ROOTFS/usr/share/"
 
     fi
 
-    sudo install -D -o root -g root -m 0755 \
+    run_privileged install -D -o root -g root -m 0755 \
         "$xkbcomp" "$ROOTFS/usr/bin/xkbcomp"
 
     install_xorg_elf_deps /usr/bin/xkbcomp || return 1
 
     install_xorg_elf_deps /usr/bin/xkbcomp || return 1
 
-    sudo mkdir -p "$ROOTFS/var/lib/xkb"
+    run_privileged mkdir -p "$ROOTFS/var/lib/xkb"
 
-    sudo chmod 1777 "$ROOTFS/var/lib/xkb"
+    run_privileged chmod 1777 "$ROOTFS/var/lib/xkb"
 
     msg_info "Dados XKB integrados." "XKB data integrated."
 
@@ -3040,26 +3085,26 @@ install_xorg_runtime() {
 
     # Servidor Xorg
 
-    sudo install -D -o root -g root -m 0755 \
+    run_privileged install -D -o root -g root -m 0755 \
         "$xorg_bin" "$ROOTFS/usr/bin/Xorg"
 
-    sudo chown root:root "$ROOTFS/usr/bin/Xorg"
+    run_privileged chown root:root "$ROOTFS/usr/bin/Xorg"
 
-    sudo chmod 4755 "$ROOTFS/usr/bin/Xorg"
+    run_privileged chmod 4755 "$ROOTFS/usr/bin/Xorg"
 
     # Carregador dinâmico da glibc
 
-    sudo install -D -o root -g root -m 0755 \
+    run_privileged install -D -o root -g root -m 0755 \
         /lib64/ld-linux-x86-64.so.2 \
         "$ROOTFS/lib64/ld-linux-x86-64.so.2"
 
     # Módulos do servidor
 
-    sudo mkdir -p "$ROOTFS/usr/lib/xorg"
+    run_privileged mkdir -p "$ROOTFS/usr/lib/xorg"
 
-    sudo mkdir -p "$ROOTFS/var/log"
+    run_privileged mkdir -p "$ROOTFS/var/log"
 
-    sudo cp -a "$modules" "$ROOTFS/usr/lib/xorg/"
+    run_privileged cp -a "$modules" "$ROOTFS/usr/lib/xorg/"
 
     # Dependências diretas e transitivas do Xorg
 
@@ -3075,9 +3120,9 @@ install_xorg_runtime() {
 
     # Configuração inicial: usar DRM/KMS pelo driver modesetting
 
-    sudo install -d "$ROOTFS/etc/X11"
+    run_privileged install -d "$ROOTFS/etc/X11"
 
-    sudo tee "$ROOTFS/etc/X11/xorg.conf" >/dev/null <<'EOF'
+    run_privileged tee "$ROOTFS/etc/X11/xorg.conf" >/dev/null <<'EOF'
 
 Section "Device"
 
@@ -3098,8 +3143,8 @@ EndSection
 EOF
 
     # Regras explícitas para o driver de entrada libinput.
-    sudo install -d -o root -g root -m 0755 "$ROOTFS/etc/X11/xorg.conf.d"
-    sudo tee "$ROOTFS/etc/X11/xorg.conf.d/40-libinput.conf" >/dev/null <<'EOF'
+    run_privileged install -d -o root -g root -m 0755 "$ROOTFS/etc/X11/xorg.conf.d"
+    run_privileged tee "$ROOTFS/etc/X11/xorg.conf.d/40-libinput.conf" >/dev/null <<'EOF'
 Section "InputClass"
     Identifier "Dellkix libinput keyboard"
     MatchIsKeyboard "on"
@@ -3128,30 +3173,30 @@ install_udev_runtime() {
         return 1
     fi
 
-    sudo install -D -o root -g root -m 0755 \
+    run_privileged install -D -o root -g root -m 0755 \
         "$UDEVADM_BIN" "$ROOTFS/usr/bin/udevadm"
-    sudo install -D -o root -g root -m 0755 \
+    run_privileged install -D -o root -g root -m 0755 \
         "$UDEVD_BIN" "$ROOTFS/usr/lib/systemd/systemd-udevd"
 
     install_xorg_elf_deps "$UDEVADM_BIN" || return 1
     install_xorg_elf_deps "$UDEVD_BIN" || return 1
 
-    sudo install -d -o root -g root -m 0755 \
+    run_privileged install -d -o root -g root -m 0755 \
         "$ROOTFS/usr/lib/udev/rules.d" \
         "$ROOTFS/usr/share/libinput" \
         "$ROOTFS/etc/init.d" \
         "$ROOTFS/etc/runlevels/sysinit" \
         "$ROOTFS/run/udev"
 
-    sudo tee "$ROOTFS/usr/lib/udev/rules.d/60-dellkix-input.rules" >/dev/null <<'EOF'
+    run_privileged tee "$ROOTFS/usr/lib/udev/rules.d/60-dellkix-input.rules" >/dev/null <<'EOF'
 # Tag kernel evdev nodes so Xorg's udev backend and libinput can classify them.
 SUBSYSTEM=="input", KERNEL=="event[0-9]*", IMPORT{builtin}="input_id"
 SUBSYSTEM=="input", KERNEL=="event[0-9]*", ENV{ID_INPUT}=="1", MODE="0600"
 EOF
 
-    sudo cp -a /usr/share/libinput/. "$ROOTFS/usr/share/libinput/"
+    run_privileged cp -a /usr/share/libinput/. "$ROOTFS/usr/share/libinput/"
 
-    sudo tee "$ROOTFS/etc/init.d/udev" >/dev/null <<'EOF'
+    run_privileged tee "$ROOTFS/etc/init.d/udev" >/dev/null <<'EOF'
 #!/sbin/openrc-run
 
 description="Discover and tag kernel devices with udev"
@@ -3203,11 +3248,11 @@ if [[ "$DELLKIX_LANG" == "pt" ]]; then
     sed -i 's|ebegin "Stopping udev device manager"|ebegin "Parando gerenciador de dispositivos udev"|' "$ROOTFS/etc/init.d/udev"
 fi
 
-    sudo chown root:root "$ROOTFS/etc/init.d/udev" \
+    run_privileged chown root:root "$ROOTFS/etc/init.d/udev" \
         "$ROOTFS/usr/lib/udev/rules.d/60-dellkix-input.rules"
-    sudo chmod 0755 "$ROOTFS/etc/init.d/udev"
-    sudo chmod 0644 "$ROOTFS/usr/lib/udev/rules.d/60-dellkix-input.rules"
-    sudo ln -sfn ../../init.d/udev \
+    run_privileged chmod 0755 "$ROOTFS/etc/init.d/udev"
+    run_privileged chmod 0644 "$ROOTFS/usr/lib/udev/rules.d/60-dellkix-input.rules"
+    run_privileged ln -sfn ../../init.d/udev \
         "$ROOTFS/etc/runlevels/sysinit/udev"
 
     msg_info "udev instalado e habilitado no runlevel sysinit." "udev installed and enabled in sysinit runlevel."
@@ -3236,7 +3281,7 @@ install_font_runtime() {
 
     fi
 
-    sudo install -d -o root -g root -m 0755 \
+    run_privileged install -d -o root -g root -m 0755 \
         "$ROOTFS/etc/fonts" \
         "$ROOTFS/usr/share/fontconfig" \
         "$ROOTFS/usr/share/fonts/liberation" \
@@ -3244,13 +3289,13 @@ install_font_runtime() {
 
     # Configuração principal e arquivos complementares.
 
-    sudo cp -a /etc/fonts/. "$ROOTFS/etc/fonts/"
+    run_privileged cp -a /etc/fonts/. "$ROOTFS/etc/fonts/"
 
     # Destino de links referenciados por /etc/fonts/conf.d.
 
     if [[ -d /usr/share/fontconfig ]]; then
 
-        sudo cp -a /usr/share/fontconfig/. \
+        run_privileged cp -a /usr/share/fontconfig/. \
             "$ROOTFS/usr/share/fontconfig/"
 
     else
@@ -3263,10 +3308,10 @@ install_font_runtime() {
 
     # Fontes independentes do sistema host.
 
-    sudo cp -a "$font_src/." \
+    run_privileged cp -a "$font_src/." \
         "$ROOTFS/usr/share/fonts/liberation/"
 
-    sudo chown -R root:root \
+    run_privileged chown -R root:root \
         "$ROOTFS/etc/fonts" \
         "$ROOTFS/usr/share/fontconfig" \
         "$ROOTFS/usr/share/fonts/liberation"
@@ -3312,7 +3357,7 @@ install_graphical_apps() {
 
     # xterm
 
-    sudo install -D -o root -g root -m 0755 \
+    run_privileged install -D -o root -g root -m 0755 \
         "$XTERM_SRC/xterm" \
         "$ROOTFS/usr/bin/xterm"
 
@@ -3320,7 +3365,7 @@ install_graphical_apps() {
 
     # xcalc
 
-    sudo install -D -o root -g root -m 0755 \
+    run_privileged install -D -o root -g root -m 0755 \
         "$XCALC_SRC/xcalc" \
         "$ROOTFS/usr/bin/xcalc"
 
@@ -3328,7 +3373,7 @@ install_graphical_apps() {
 
     # xclock
 
-    sudo install -D -o root -g root -m 0755 \
+    run_privileged install -D -o root -g root -m 0755 \
         "$XCLOCK_SRC/xclock" \
         "$ROOTFS/usr/bin/xclock"
 
@@ -3336,7 +3381,7 @@ install_graphical_apps() {
 
     # netsurf
 
-    sudo install -D -o root -g root -m 0755 \
+    run_privileged install -D -o root -g root -m 0755 \
         "$NETSURF_SRC/netsurf" \
         "$ROOTFS/usr/bin/netsurf"
 
@@ -3344,7 +3389,7 @@ install_graphical_apps() {
 
     # pcmanfm
 
-    sudo install -D -o root -g root -m 0755 \
+    run_privileged install -D -o root -g root -m 0755 \
         "$PCMANFM_SRC/pcmanfm" \
         "$ROOTFS/usr/bin/pcmanfm"
 
@@ -3352,7 +3397,7 @@ install_graphical_apps() {
 
     # leafpad
 
-    sudo install -D -o root -g root -m 0755 \
+    run_privileged install -D -o root -g root -m 0755 \
         "$LEAFPAD_SRC/leafpad" \
         "$ROOTFS/usr/bin/leafpad"
 
@@ -3360,10 +3405,10 @@ install_graphical_apps() {
 
     # Arquivos .desktop para integração com menus
 
-    sudo install -d -o root -g root -m 0755 \
+    run_privileged install -d -o root -g root -m 0755 \
         "$ROOTFS/usr/share/applications"
 
-    sudo tee "$ROOTFS/usr/share/applications/xterm.desktop" >/dev/null <<'EOF'
+    run_privileged tee "$ROOTFS/usr/share/applications/xterm.desktop" >/dev/null <<'EOF'
 [Desktop Entry]
 Name=XTerm
 GenericName=Terminal
@@ -3374,7 +3419,7 @@ Type=Application
 Categories=System;TerminalEmulator;
 EOF
 
-    sudo tee "$ROOTFS/usr/share/applications/xcalc.desktop" >/dev/null <<'EOF'
+    run_privileged tee "$ROOTFS/usr/share/applications/xcalc.desktop" >/dev/null <<'EOF'
 [Desktop Entry]
 Name=xcalc
 GenericName=Calculator
@@ -3385,7 +3430,7 @@ Type=Application
 Categories=Utility;Calculator;
 EOF
 
-    sudo tee "$ROOTFS/usr/share/applications/xclock.desktop" >/dev/null <<'EOF'
+    run_privileged tee "$ROOTFS/usr/share/applications/xclock.desktop" >/dev/null <<'EOF'
 [Desktop Entry]
 Name=xclock
 GenericName=Clock
@@ -3396,7 +3441,7 @@ Type=Application
 Categories=Utility;
 EOF
 
-    sudo tee "$ROOTFS/usr/share/applications/netsurf.desktop" >/dev/null <<'EOF'
+    run_privileged tee "$ROOTFS/usr/share/applications/netsurf.desktop" >/dev/null <<'EOF'
 [Desktop Entry]
 Name=NetSurf
 GenericName=Web Browser
@@ -3407,7 +3452,7 @@ Type=Application
 Categories=Network;WebBrowser;
 EOF
 
-    sudo tee "$ROOTFS/usr/share/applications/pcmanfm.desktop" >/dev/null <<'EOF'
+    run_privileged tee "$ROOTFS/usr/share/applications/pcmanfm.desktop" >/dev/null <<'EOF'
 [Desktop Entry]
 Name=PCManFM
 GenericName=File Manager
@@ -3418,7 +3463,7 @@ Type=Application
 Categories=System;FileManager;
 EOF
 
-    sudo tee "$ROOTFS/usr/share/applications/leafpad.desktop" >/dev/null <<'EOF'
+    run_privileged tee "$ROOTFS/usr/share/applications/leafpad.desktop" >/dev/null <<'EOF'
 [Desktop Entry]
 Name=Leafpad
 GenericName=Text Editor
@@ -3558,7 +3603,7 @@ msg_info "Applets instalados: $(find "$ROOTFS/bin" -type l | wc -l)" "Applets in
 msg_info "Criando configuração básica..." "Creating basic configuration..."
 
 if [[ "$DEMO" == "1" ]]; then
-    sudo tee "$ROOTFS/etc/os-release" >/dev/null <<'EOF'
+    run_privileged tee "$ROOTFS/etc/os-release" >/dev/null <<'EOF'
 NAME="Dellkix GNU/Linux"
 VERSION="0.5 (DEMO)"
 
@@ -3573,7 +3618,7 @@ if [[ "$DELLKIX_LANG" == "pt" ]]; then
     sed -i 's/— DEMO ONLY, NOT SECURE/— APENAS DEMO, NÃO SEGURO/' "$ROOTFS/etc/os-release"
 fi
 else
-    sudo tee "$ROOTFS/etc/os-release" >/dev/null <<'EOF'
+    run_privileged tee "$ROOTFS/etc/os-release" >/dev/null <<'EOF'
 NAME="Dellkix GNU/Linux"
 VERSION="0.5"
 
@@ -3584,14 +3629,14 @@ PRETTY_NAME="Dellkix 0.5"
 EOF
 fi
 
-sudo tee "$ROOTFS/etc/passwd" >/dev/null <<'EOF'
+run_privileged tee "$ROOTFS/etc/passwd" >/dev/null <<'EOF'
 
 root:x:0:0:root:/root:/bin/sh
 operator:x:1000:1000:System Operator:/home/operator:/bin/sh
 
 EOF
 
-sudo tee "$ROOTFS/etc/group" >/dev/null <<'EOF'
+run_privileged tee "$ROOTFS/etc/group" >/dev/null <<'EOF'
 
 root:x:0:
 operator:x:1000:
@@ -3602,7 +3647,7 @@ EOF
 
 if [[ "$DEMO" == "1" ]]; then
     # Modo DEMO: senhas fixas conhecidas (root/root, operator/dellkix)
-    sudo tee "$ROOTFS/etc/shadow" >/dev/null <<'EOF'
+    run_privileged tee "$ROOTFS/etc/shadow" >/dev/null <<'EOF'
 root:$6$RjAxOoN/Xe7t43/n$60DG.uAUVjslT0LaMGNtu03fVhiSJz5wfeztUJudcFtAYvFeIfPEfBQwAHCKGtKa0WxASw/mWYZw4oEJTQW5W0:20000:0:99999:7:::
 operator:$6$1qE0Vuew8edKPwpR$pOqQOOMVi6peku/EhV89/NPTgovjMaYkI5DFU.1iRjlWIP1mJfhb0kQAu1qCj29zTxx92gEF08lFMRo7UzOiq1:20000:0:99999:7:::
 EOF
@@ -3611,16 +3656,16 @@ else
     OPERATOR_PASS="$(openssl rand -base64 12 | tr -dc '0-9' | head -c 8)"
     OPERATOR_SALT="$(openssl rand -base64 12 | tr -d '/+=' | head -c 16)"
     OPERATOR_HASH="$(openssl passwd -6 -salt "$OPERATOR_SALT" "$OPERATOR_PASS")"
-    sudo tee "$ROOTFS/etc/shadow" >/dev/null <<EOF
+    run_privileged tee "$ROOTFS/etc/shadow" >/dev/null <<EOF
 root:!:20000:0:99999:7:::
 operator:$OPERATOR_HASH:20000:0:99999:7:::
 EOF
 fi
 
-sudo chown 0:0 "$ROOTFS"/etc/shadow
-sudo chmod 600 "$ROOTFS"/etc/shadow
+run_privileged chown 0:0 "$ROOTFS"/etc/shadow
+run_privileged chmod 600 "$ROOTFS"/etc/shadow
 
-sudo tee "$ROOTFS/etc/hostname" >/dev/null <<'EOF'
+run_privileged tee "$ROOTFS/etc/hostname" >/dev/null <<'EOF'
 
 dellkix
 
@@ -4098,12 +4143,12 @@ fi
 
 # Arquivos copiados do host ou gerados sob namespaces podem ter IDs incorretos.
 # Normalize a imagem antes de serializar os metadados no initramfs.
-sudo chown -hR root:root "$ROOTFS"
-sudo chown -hR 1000:1000 "$ROOTFS/home/operator"
-sudo chmod 4755 "$ROOTFS/usr/bin/doas" "$ROOTFS/usr/bin/Xorg"
-sudo chmod 0600 "$ROOTFS/etc/shadow"
-sudo chmod 0400 "$ROOTFS/etc/doas.conf"
-sudo chmod 0755 "$ROOTFS/home/operator/.xinitrc"
+run_privileged chown -hR root:root "$ROOTFS"
+run_privileged chown -hR 1000:1000 "$ROOTFS/home/operator"
+run_privileged chmod 4755 "$ROOTFS/usr/bin/doas" "$ROOTFS/usr/bin/Xorg"
+run_privileged chmod 0600 "$ROOTFS/etc/shadow"
+run_privileged chmod 0400 "$ROOTFS/etc/doas.conf"
+run_privileged chmod 0755 "$ROOTFS/home/operator/.xinitrc"
 
 if [[ "$(stat -c '%u:%g' "$ROOTFS")" != "0:0" ||
 "$(stat -c '%u:%g' "$ROOTFS/usr/bin/doas")" != "0:0" ||
@@ -4162,7 +4207,7 @@ mkdir -p "$INITRAMFS_ROOT"/bin \
 
 if [[ -x "$BUSYBOX" ]]; then
 
-    sudo install -D -o root -g root -m 0755 "$BUSYBOX" "$INITRAMFS_ROOT/bin/busybox"
+    run_privileged install -D -o root -g root -m 0755 "$BUSYBOX" "$INITRAMFS_ROOT/bin/busybox"
 
     # Linkar applets críticos necessários pelo /init
 
@@ -4196,13 +4241,13 @@ if grep -qx 'CONFIG_MODULES=y' "$KERNEL_SRC_DIR/.config" 2>/dev/null; then
 
     if [[ -d "$MODULES_DIR" ]]; then
 
-        sudo mkdir -p "$INITRAMFS_ROOT/lib/modules/$KERNEL_RELEASE"
+        run_privileged mkdir -p "$INITRAMFS_ROOT/lib/modules/$KERNEL_RELEASE"
 
         for mod in squashfs.ko overlay.ko loop.ko cfg80211.ko mac80211.ko ath9k.ko iwlwifi.ko rtl8xxxu.ko; do
 
             if [[ -f "$MODULES_DIR/$mod" ]]; then
 
-                sudo install -D -o root -g root -m 0644 "$MODULES_DIR/$mod" "$INITRAMFS_ROOT/lib/modules/$KERNEL_RELEASE/$mod"
+                run_privileged install -D -o root -g root -m 0644 "$MODULES_DIR/$mod" "$INITRAMFS_ROOT/lib/modules/$KERNEL_RELEASE/$mod"
 
             fi
 
@@ -4216,7 +4261,7 @@ fi
 
 if [[ -f "$SQUASHFS_IMG" ]]; then
 
-    sudo install -D -o root -g root -m 0644 "$SQUASHFS_IMG" "$INITRAMFS_ROOT/squashfs.img"
+    run_privileged install -D -o root -g root -m 0644 "$SQUASHFS_IMG" "$INITRAMFS_ROOT/squashfs.img"
 
 else
 
@@ -4228,11 +4273,11 @@ fi
 
 # Copiar /init
 
-sudo install -D -o root -g root -m 0755 "$ROOTFS/init" "$INITRAMFS_ROOT/init"
+run_privileged install -D -o root -g root -m 0755 "$ROOTFS/init" "$INITRAMFS_ROOT/init"
 
 # Normalizar ownership
 
-sudo chown -hR root:root "$INITRAMFS_ROOT"
+run_privileged chown -hR root:root "$INITRAMFS_ROOT"
 
 # Gerar initramfs CPIO+gzip
 
@@ -4240,9 +4285,9 @@ sudo chown -hR root:root "$INITRAMFS_ROOT"
 
     cd "$INITRAMFS_ROOT"
 
-    sudo find . -print0 |
+    run_privileged find . -print0 |
 
-        sudo cpio --null -ov --format=newc |
+        run_privileged cpio --null -ov --format=newc |
 
         gzip -9
 
@@ -4260,7 +4305,7 @@ msg_info "Initramfs mínimo gerado: $INITRAMFS" "Minimal initramfs generated: $I
 
 # Limpar diretório temporário do initramfs
 
-sudo rm -rf "$INITRAMFS_ROOT"
+run_privileged rm -rf "$INITRAMFS_ROOT"
 
 
 # ------------------------------------------------------------
@@ -4426,7 +4471,7 @@ cleanup_build_artifacts() {
 
     # Remove fontes extraídas do busybox já compiladas (mantém tarball em sources/)
     if [[ -d "$BUILD_DIR/src" ]]; then
-        sudo rm -rf "$BUILD_DIR/src"
+        run_privileged rm -rf "$BUILD_DIR/src"
     fi
 
     msg_info "Limpeza concluída." "Cleanup complete."
