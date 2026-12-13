@@ -1598,9 +1598,9 @@ build_wpa_supplicant() {
 
     done
 
-    make -j"$BUILD_JOBS" \
+    make -C wpa_supplicant -j"$BUILD_JOBS" \
         BINDIR=/usr/sbin \
-        LIBDIR=/usr/lib 
+        LIBDIR=/usr/lib
     if [[ ! -x "$WPA_SUPPLICANT_SRC/wpa_supplicant" ]]; then
 
         msg_error "wpa_supplicant não foi compilado." "wpa_supplicant was not compiled."
