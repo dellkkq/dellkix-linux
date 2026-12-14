@@ -409,7 +409,7 @@ WPA_SUPPLICANT_SRC="$PROJECT_DIR/build/wifi/wpa_supplicant"
 
 WPA_SUPPLICANT_PREFIX="$PROJECT_DIR/build/deps/wpa-supplicant"
 
-IW_VERSION="6.6"
+IW_VERSION="6.17"
 
 IW_ARCHIVE="iw-${IW_VERSION}.tar.xz"
 
