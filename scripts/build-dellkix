@@ -2365,11 +2365,7 @@ build_netsurf_buildsystem() {
 
     mkdir -p "$NETSURF_BUILD_SYSTEM_SRC"
 
-    tar -xzf "$SOURCES/$NETSURF_BUILD_SYSTEM_ARCHIVE" \
-
-        --strip-components=1 \
-
-        -C "$NETSURF_BUILD_SYSTEM_SRC"
+    tar -xzf "$SOURCES/$NETSURF_BUILD_SYSTEM_ARCHIVE" --strip-components=1 -C "$NETSURF_BUILD_SYSTEM_SRC"
 
     cd "$NETSURF_BUILD_SYSTEM_SRC"
 
