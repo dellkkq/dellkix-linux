@@ -4539,13 +4539,9 @@ run_privileged chown -hR root:root "$INITRAMFS_ROOT"
 
     cd "$INITRAMFS_ROOT"
 
-    run_privileged find . -print0 |
+    run_privileged bash -c 'find . -print0 | cpio --null -ov --format=newc | gzip -9' >"$INITRAMFS"
 
-        run_privileged cpio --null -ov --format=newc |
-
-        gzip -9
-
-) >"$INITRAMFS"
+)
 
 if [[ ! -s "$INITRAMFS" ]]; then
 
