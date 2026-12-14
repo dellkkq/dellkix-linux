@@ -2664,13 +2664,9 @@ build_fontconfig() {
     msg_info "Configurando fontconfig..." "Configuring fontconfig..."
 
     ./configure \
-
         --prefix="$FONTCONFIG_PREFIX" \
-
         --disable-docs \
-
         CFLAGS="-I$GUI_PREFIX/include" \
-
         LDFLAGS="-L$GUI_PREFIX/lib"
 
     msg_info "Compilando fontconfig..." "Compiling fontconfig..."
