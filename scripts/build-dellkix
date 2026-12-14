@@ -2497,7 +2497,7 @@ build_libparserutils() {
     make -j"$BUILD_JOBS" \
         PREFIX="$LIBPARSERUTILS_PREFIX" \
         NSSHARED="$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem" \
-        CFLAGS="-I$GUI_PREFIX/include -I$LIBPARSERUTILS_SRC/src" \
+        CFLAGS="-I$GUI_PREFIX/include -I$LIBPARSERUTILS_SRC/src -I$LIBPARSERUTILS_SRC/include" \
         LDFLAGS="-L$GUI_PREFIX/lib"
 
     make install
