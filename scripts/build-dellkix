@@ -2371,7 +2371,7 @@ build_netsurf_buildsystem() {
 
     msg_info "Instalando netsurf-buildsystem..." "Installing netsurf-buildsystem..."
 
-    make install PREFIX="$NETSURF_BUILD_SYSTEM_PREFIX"
+    run_privileged make install PREFIX="$NETSURF_BUILD_SYSTEM_PREFIX"
 
     if [[ ! -d "$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem/makefiles" ]]; then
 
