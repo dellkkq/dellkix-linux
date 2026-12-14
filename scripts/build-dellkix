@@ -9,7 +9,7 @@ set -euo pipefail
 msg() {
     local key_pt="$1"
     local key_en="${2:-}"
-    if [[ "$DELLKIX_LANG" == "en" ]]; then
+    if [[ "${DELLKIX_LANG:-}" == "en" ]]; then
         echo "$key_en"
     else
         echo "$key_pt"
@@ -602,7 +602,7 @@ XORG_PREFIX="$GUI_PREFIX"
 
 # ------------------------------------------------------------
 
-if [[ $EUID -eq 0 ]]; then
+if [[ $EUID -eq 0 && "${DELLKIX_PRIVILEGED:-}" != "1" ]]; then
 
     msg_error "Não rode este script como root." "Do not run this script as root."
     msg_info "Ele só precisa de sudo quando necessário." "It only needs sudo when necessary."
