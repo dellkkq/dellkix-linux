@@ -442,6 +442,24 @@ LIBCOM_PREFIX="$NETSURF_BUILD_SYSTEM_PREFIX"
 
 # ------------------------------------------------------------
 
+# Biblioteca Hubbub do Netsurf (pré-requisito do libdom)
+
+# ------------------------------------------------------------
+
+LIBHUBBUB_VERSION="0.3.8"
+
+LIBHUBBUB_ARCHIVE="libhubbub-${LIBHUBBUB_VERSION}-src.tar.gz"
+
+LIBHUBBUB_URL="https://download.netsurf-browser.org/libs/releases/${LIBHUBBUB_ARCHIVE}"
+
+LIBHUBBUB_SHA256="SKIP"
+
+LIBHUBBUB_SRC="$PROJECT_DIR/build/gui/src/libhubbub"
+
+LIBHUBBUB_PREFIX="$NETSURF_BUILD_SYSTEM_PREFIX"
+
+# ------------------------------------------------------------
+
 # Variáveis do Dellkix
 
 # ------------------------------------------------------------
@@ -2246,6 +2264,62 @@ build_xclock() {
 
 # ------------------------------------------------------------
 
+# Build: libhubbub (pré-requisito do libdom)
+
+# ------------------------------------------------------------
+
+build_libhubbub() {
+
+    msg_info "Baixando libhubbub $LIBHUBBUB_VERSION..." "Downloading libhubbub $LIBHUBBUB_VERSION..."
+
+    mkdir -p "$(dirname "$LIBHUBBUB_SRC")"
+
+    if [[ ! -f "$SOURCES/$LIBHUBBUB_ARCHIVE" ]]; then
+
+        curl -fL --retry 3 "$LIBHUBBUB_URL"             -o "$SOURCES/$LIBHUBBUB_ARCHIVE"
+
+    fi
+
+    if [[ "$LIBHUBBUB_SHA256" != "SKIP" ]]; then
+
+        printf '%s  %s
+' "$LIBHUBBUB_SHA256" "$SOURCES/$LIBHUBBUB_ARCHIVE" |
+            sha256sum --check -
+
+    fi
+
+    rm -rf "$LIBHUBBUB_SRC"
+
+    mkdir -p "$LIBHUBBUB_SRC"
+
+    tar -xzf "$SOURCES/$LIBHUBBUB_ARCHIVE"         --strip-components=1         -C "$LIBHUBBUB_SRC"
+
+    cd "$LIBHUBBUB_SRC"
+
+    msg_info "Compilando libhubbub..." "Compiling libhubbub..."
+
+    export PKG_CONFIG_PATH="$GUI_PREFIX/lib/pkgconfig:$NETSURF_BUILD_SYSTEM_PREFIX/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+
+    export NETSURF_BUILD_SYSTEM="$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem"
+
+    make -j"$BUILD_JOBS"         PREFIX="$LIBHUBBUB_PREFIX"         NSSHARED="$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem"         CFLAGS="-I$GUI_PREFIX/include -I$LIBHUBBUB_SRC/include"         LDFLAGS="-L$GUI_PREFIX/lib"
+
+    make install
+
+    if [[ ! -f "$LIBHUBBUB_PREFIX/lib/libhubbub.so" && ! -f "$LIBHUBBUB_PREFIX/lib/libhubbub.a" ]]; then
+
+        msg_info "libhubbub instalado." "libhubbub installed."
+
+    fi
+
+    msg_info "libhubbub compilado com sucesso." "libhubbub compiled successfully."
+
+}
+
+# Build: libdom (pré-requisito do netsurf)
+
+# ------------------------------------------------------------
+
 build_libdom() {
 
     msg_info "Baixando libdom $LIBCOM_VERSION..." "Downloading libdom $LIBCOM_VERSION..."
@@ -2776,6 +2850,8 @@ build_libwapcaplet
 build_libcss
 
 build_fontconfig
+
+build_libhubbub
 
 build_libdom
 
