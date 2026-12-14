@@ -2496,6 +2496,7 @@ build_libparserutils() {
 
     make -j"$BUILD_JOBS" \
         PREFIX="$LIBPARSERUTILS_PREFIX" \
+        NSSHARED="$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem" \
         CFLAGS="-I$GUI_PREFIX/include" \
         LDFLAGS="-L$GUI_PREFIX/lib"
 
@@ -2553,6 +2554,7 @@ build_libwapcaplet() {
 
     make -j"$BUILD_JOBS" \
         PREFIX="$LIBCAPLET_PREFIX" \
+        NSSHARED="$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem" \
         CFLAGS="-I$GUI_PREFIX/include" \
         LDFLAGS="-L$GUI_PREFIX/lib"
 
@@ -2613,6 +2615,8 @@ build_libcss() {
     make -j"$BUILD_JOBS" \
 
         PREFIX="$LIBCSS_PREFIX" \
+
+        NSSHARED="$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem" \
 
         CFLAGS="-I$GUI_PREFIX/include" \
 
