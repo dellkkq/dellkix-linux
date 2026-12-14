@@ -2296,6 +2296,9 @@ build_libhubbub() {
 
     cd "$LIBHUBBUB_SRC"
 
+    # Adicionar caminho do libparserutils ao CFLAGS do Makefile do libhubbub
+    sed -i "s|^CFLAGS :=|CFLAGS := -I$LIBPARSERUTILS_PREFIX/include |" Makefile
+
     msg_info "Compilando libhubbub..." "Compiling libhubbub..."
 
     export PKG_CONFIG_PATH="$GUI_PREFIX/lib/pkgconfig:$NETSURF_BUILD_SYSTEM_PREFIX/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
