@@ -2302,7 +2302,12 @@ build_libhubbub() {
 
     export NETSURF_BUILD_SYSTEM="$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem"
 
-    make -j"$BUILD_JOBS"         PREFIX="$LIBHUBBUB_PREFIX"         NSSHARED="$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem"         CFLAGS="-I$GUI_PREFIX/include -I$LIBHUBBUB_SRC/include -I$LIBPARSERUTILS_SRC/include"         LDFLAGS="-L$GUI_PREFIX/lib"
+    make -j"$BUILD_JOBS" \
+        PREFIX="$LIBHUBBUB_PREFIX" \
+        NSSHARED="$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem" \
+        CPPFLAGS="-I$GUI_PREFIX/include -I$LIBHUBBUB_SRC/include -I$LIBPARSERUTILS_PREFIX/include" \
+        CFLAGS="-I$GUI_PREFIX/include -I$LIBHUBBUB_SRC/include -I$LIBPARSERUTILS_PREFIX/include" \
+        LDFLAGS="-L$GUI_PREFIX/lib"
 
     make install
 
