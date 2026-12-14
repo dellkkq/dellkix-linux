@@ -732,7 +732,7 @@ fetch_git_pinned() {
     # Checkout the commit/tag in detached HEAD mode
     git checkout --detach "$commit"
     if [[ "$sha256" != "SKIP" ]]; then
-        local tarball="/tmp/$(basename "$dest")-$commit.tar.gz"
+        local tarball="$SOURCES/$(basename "$dest")-$commit.tar.gz"
         git archive --format=tar.gz --prefix="$(basename "$dest")-"/ "$commit" > "$tarball"
         echo "$sha256  $tarball" | sha256sum -c -
     fi
