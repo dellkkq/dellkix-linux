@@ -2371,9 +2371,19 @@ build_netsurf_buildsystem() {
 
     msg_info "Instalando netsurf-buildsystem..." "Installing netsurf-buildsystem..."
 
-    run_privileged make install PREFIX="$NETSURF_BUILD_SYSTEM_PREFIX"
+    run_privileged mkdir -p "$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem/makefiles" \
+        "$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem/testtools" \
+        "$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem/citools"
 
-    if [[ ! -d "$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem/makefiles" ]]; then
+    for M in Makefile.top Makefile.tools Makefile.subdir Makefile.pkgconfig \
+        Makefile.clang Makefile.gcc Makefile.norcroft Makefile.open64; do
+        run_privileged cp "makefiles/$M" "$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem/makefiles/"
+    done
+
+    run_privileged cp testtools/testrunner.pl "$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem/testtools/"
+    run_privileged cp citools/jenkins-build.sh "$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem/citools/"
+
+    if [[ ! -f "$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem/makefiles/Makefile.tools" ]]; then
 
         msg_error "netsurf-buildsystem não foi instalado." "netsurf-buildsystem was not installed."
 
