@@ -363,6 +363,36 @@ NETSURF_BUILD_SYSTEM_PREFIX="/opt/netsurf"
 
 # ------------------------------------------------------------
 
+# Bibliotecas do Netsurf (pré-requisitos do libcss)
+
+# ------------------------------------------------------------
+
+LIBPARSERUTILS_VERSION="0.2.5"
+
+LIBPARSERUTILS_ARCHIVE="libparserutils-${LIBPARSERUTILS_VERSION}-src.tar.gz"
+
+LIBPARSERUTILS_URL="https://download.netsurf-browser.org/libs/releases/${LIBPARSERUTILS_ARCHIVE}"
+
+LIBPARSERUTILS_SHA256="SKIP"
+
+LIBPARSERUTILS_SRC="$PROJECT_DIR/build/gui/src/libparserutils"
+
+LIBPARSERUTILS_PREFIX="$GUI_PREFIX"
+
+LIBCAPLET_VERSION="0.4.3"
+
+LIBCAPLET_ARCHIVE="libwapcaplet-${LIBCAPLET_VERSION}-src.tar.gz"
+
+LIBCAPLET_URL="https://download.netsurf-browser.org/libs/releases/${LIBCAPLET_ARCHIVE}"
+
+LIBCAPLET_SHA256="SKIP"
+
+LIBCAPLET_SRC="$PROJECT_DIR/build/gui/src/libwapcaplet"
+
+LIBCAPLET_PREFIX="$GUI_PREFIX"
+
+# ------------------------------------------------------------
+
 # Variáveis do Dellkix
 
 # ------------------------------------------------------------
@@ -2395,6 +2425,116 @@ build_netsurf_buildsystem() {
 
 }
 
+# Build: libparserutils (pré-requisito do libwapcaplet e libcss)
+
+# ------------------------------------------------------------
+
+build_libparserutils() {
+
+    msg_info "Baixando libparserutils $LIBPARSERUTILS_VERSION..." "Downloading libparserutils $LIBPARSERUTILS_VERSION..."
+
+    mkdir -p "$(dirname "$LIBPARSERUTILS_SRC")"
+
+    if [[ ! -f "$SOURCES/$LIBPARSERUTILS_ARCHIVE" ]]; then
+
+        curl -fL --retry 3 "$LIBPARSERUTILS_URL" \
+            -o "$SOURCES/$LIBPARSERUTILS_ARCHIVE"
+
+    fi
+
+    if [[ "$LIBPARSERUTILS_SHA256" != "SKIP" ]]; then
+
+        printf '%s  %s\n' "$LIBPARSERUTILS_SHA256" "$SOURCES/$LIBPARSERUTILS_ARCHIVE" |
+            sha256sum --check -
+
+    fi
+
+    rm -rf "$LIBPARSERUTILS_SRC"
+
+    mkdir -p "$LIBPARSERUTILS_SRC"
+
+    tar -xzf "$SOURCES/$LIBPARSERUTILS_ARCHIVE" \
+        --strip-components=1 \
+        -C "$LIBPARSERUTILS_SRC"
+
+    cd "$LIBPARSERUTILS_SRC"
+
+    msg_info "Compilando libparserutils..." "Compiling libparserutils..."
+
+    make -j"$BUILD_JOBS" \
+        PREFIX="$LIBPARSERUTILS_PREFIX" \
+        CFLAGS="-I$GUI_PREFIX/include" \
+        LDFLAGS="-L$GUI_PREFIX/lib"
+
+    make install
+
+    if [[ ! -f "$LIBPARSERUTILS_PREFIX/lib/libparserutils.so" && ! -f "$LIBPARSERUTILS_PREFIX/lib/libparserutils.a" ]]; then
+
+        msg_error "libparserutils não foi compilado." "libparserutils was not compiled."
+
+        exit 1
+
+    fi
+
+    msg_info "libparserutils compilado com sucesso." "libparserutils compiled successfully."
+
+}
+
+# Build: libwapcaplet (pré-requisito do libcss)
+
+# ------------------------------------------------------------
+
+build_libwapcaplet() {
+
+    msg_info "Baixando libwapcaplet $LIBCAPLET_VERSION..." "Downloading libwapcaplet $LIBCAPLET_VERSION..."
+
+    mkdir -p "$(dirname "$LIBCAPLET_SRC")"
+
+    if [[ ! -f "$SOURCES/$LIBCAPLET_ARCHIVE" ]]; then
+
+        curl -fL --retry 3 "$LIBCAPLET_URL" \
+            -o "$SOURCES/$LIBCAPLET_ARCHIVE"
+
+    fi
+
+    if [[ "$LIBCAPLET_SHA256" != "SKIP" ]]; then
+
+        printf '%s  %s\n' "$LIBCAPLET_SHA256" "$SOURCES/$LIBCAPLET_ARCHIVE" |
+            sha256sum --check -
+
+    fi
+
+    rm -rf "$LIBCAPLET_SRC"
+
+    mkdir -p "$LIBCAPLET_SRC"
+
+    tar -xzf "$SOURCES/$LIBCAPLET_ARCHIVE" \
+        --strip-components=1 \
+        -C "$LIBCAPLET_SRC"
+
+    cd "$LIBCAPLET_SRC"
+
+    msg_info "Compilando libwapcaplet..." "Compiling libwapcaplet..."
+
+    make -j"$BUILD_JOBS" \
+        PREFIX="$LIBCAPLET_PREFIX" \
+        CFLAGS="-I$GUI_PREFIX/include" \
+        LDFLAGS="-L$GUI_PREFIX/lib"
+
+    make install
+
+    if [[ ! -f "$LIBCAPLET_PREFIX/lib/libwapcaplet.so" && ! -f "$LIBCAPLET_PREFIX/lib/libwapcaplet.a" ]]; then
+
+        msg_error "libwapcaplet não foi compilado." "libwapcaplet was not compiled."
+
+        exit 1
+
+    fi
+
+    msg_info "libwapcaplet compilado com sucesso." "libwapcaplet compiled successfully."
+
+}
+
 # Build: libcss (dependência do netsurf)
 
 # ------------------------------------------------------------
@@ -2431,6 +2571,7 @@ build_libcss() {
 
     msg_info "Compilando libcss..." "Compiling libcss..."
 
+    export PKG_CONFIG_PATH="$GUI_PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH"
     make -j"$BUILD_JOBS" \
 
         PREFIX="$LIBCSS_PREFIX" \
@@ -2532,6 +2673,10 @@ build_xcalc
 build_xclock
 
 build_netsurf_buildsystem
+
+build_libparserutils
+
+build_libwapcaplet
 
 build_libcss
 
