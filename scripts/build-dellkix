@@ -2549,7 +2549,7 @@ build_libwapcaplet() {
     make -j"$BUILD_JOBS" \
         PREFIX="$LIBCAPLET_PREFIX" \
         NSSHARED="$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem" \
-        CFLAGS="-I$GUI_PREFIX/include" \
+        CFLAGS="-I$GUI_PREFIX/include -I$LIBCAPLET_SRC/include" \
         LDFLAGS="-L$GUI_PREFIX/lib"
 
     make install
