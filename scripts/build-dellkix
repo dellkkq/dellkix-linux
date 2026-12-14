@@ -2606,7 +2606,7 @@ build_libcss() {
 
         NSSHARED="$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem" \
 
-        CFLAGS="-I$GUI_PREFIX/include" \
+        CFLAGS="-I$GUI_PREFIX/include -Wno-error=calloc-transposed-args" \
 
         LDFLAGS="-L$GUI_PREFIX/lib"
 
