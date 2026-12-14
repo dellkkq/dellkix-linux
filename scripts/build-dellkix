@@ -116,6 +116,21 @@ if [[ -z "${DELLKIX_AUTH_METHOD:-}" ]]; then
 
 fi
 
+# ------------------------------------------------------------
+
+# Se usando pkexec, relançar o script como root uma única vez para evitar
+# múltiplos diálogos de autenticação durante o build
+
+# ------------------------------------------------------------
+
+if [[ "$DELLKIX_AUTH_METHOD" == "pkexec" && "${DELLKIX_PRIVILEGED:-}" != "1" ]]; then
+
+    export DELLKIX_PRIVILEGED=1
+
+    exec pkexec env DELLKIX_PRIVILEGED=1 bash "$0" "$@"
+
+fi
+
 export DELLKIX_AUTH_METHOD
 export DELLKIX_AUTH_METHOD_SELECTED=1
 
@@ -123,11 +138,27 @@ export DELLKIX_AUTH_METHOD_SELECTED=1
 # Função wrapper para execução com privilégios
 # ------------------------------------------------------------
 run_privileged() {
-    if [[ "$DELLKIX_AUTH_METHOD" == "pkexec" ]]; then
-        pkexec "$@"
-    else
-        sudo "$@"
+
+    # Se já estamos rodando como root (via pkexec relançado), executar diretamente
+
+    if [[ "${DELLKIX_PRIVILEGED:-}" == "1" ]]; then
+
+        "$@"
+
+        return
+
     fi
+
+    if [[ "$DELLKIX_AUTH_METHOD" == "pkexec" ]]; then
+
+        pkexec "$@"
+
+    else
+
+        sudo "$@"
+
+    fi
+
 }
 
 export -f run_privileged 2>/dev/null || true
