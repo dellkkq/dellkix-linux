@@ -2658,9 +2658,7 @@ build_fontconfig() {
 
     tar -xzf "$SOURCES/$FONTCONFIG_ARCHIVE" \
 
-        --strip-components=1 \
-
-        -C "$FONTCONFIG_SRC"
+        --strip-components=1 -C "$FONTCONFIG_SRC"
 
     cd "$FONTCONFIG_SRC"
 
