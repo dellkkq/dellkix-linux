@@ -2593,7 +2593,7 @@ chmod 700 "$ROOTFS"/home/operator
 
 install -d "$ROOTFS/etc"
 
-cat >"$ROOTFS/etc/fstab" <<'EOF'
+run_privileged tee "$ROOTFS/etc/fstab" >/dev/null <<'EOF'
 # Dellkix GNU/Linux: filesystem table
 # The root filesystem is provided by the live boot process.
 
@@ -3757,9 +3757,9 @@ install_graphical_apps
 
 msg_info "Instalando BusyBox..." "Installing BusyBox..."
 
-cp -L "$BUSYBOX" "$ROOTFS/bin/busybox"
+run_privileged cp -L "$BUSYBOX" "$ROOTFS/bin/busybox"
 
-chmod +x "$ROOTFS/bin/busybox"
+run_privileged chmod +x "$ROOTFS/bin/busybox"
 
 # Verificação obrigatória: o binário instalado deve ter os applets essenciais
 msg_info "Verificando applets no BusyBox instalado..." "Verifying applets in installed BusyBox..."
@@ -3803,14 +3803,14 @@ while IFS= read -r applet; do
 
     [[ "$applet" == "busybox" ]] && continue
 
-    ln -sf busybox "$ROOTFS/bin/$applet"
+    run_privileged ln -sf busybox "$ROOTFS/bin/$applet"
 
 done < <("$BUSYBOX_BIN" --list | tr -d '\r')
 
 # Garante explicitamente que applets críticos do /init fallback existam.
 for critical_applet in setsid cttyhack login getty; do
     if [[ ! -e "$ROOTFS/bin/$critical_applet" ]]; then
-        ln -sf busybox "$ROOTFS/bin/$critical_applet"
+        run_privileged ln -sf busybox "$ROOTFS/bin/$critical_applet"
     fi
 done
 
@@ -3828,7 +3828,7 @@ if ! tr -d '\r' < "$BUILD_DIR/applets.txt" | grep -qxF 'ash'; then
 
 fi
 
-ln -sf busybox "$ROOTFS/bin/sh"
+run_privileged ln -sf busybox "$ROOTFS/bin/sh"
 
 # Instalar gettys somente após recriar o rootfs e instalar BusyBox/OpenRC.
 install_getty_runtime
@@ -3933,7 +3933,7 @@ EOF
 
 msg_info "Criando /init..." "Creating /init..."
 
-cat >"$ROOTFS/init" <<'INITEOF'
+run_privileged tee "$ROOTFS/init" >/dev/null <<'INITEOF'
 #!/bin/sh
 
 # ============================================================
@@ -4467,7 +4467,7 @@ if [[ -x "$BUSYBOX" ]]; then
 
     for applet in mount umount insmod rmmod losetup switch_root ls cat echo mkdir dmesg clear hostname sh; do
 
-        ln -sf busybox "$INITRAMFS_ROOT/bin/$applet"
+        run_privileged ln -sf busybox "$INITRAMFS_ROOT/bin/$applet"
 
     done
 
@@ -4481,9 +4481,9 @@ fi
 
 # /sbin/init e /sbin/switch_root apontam para busybox
 
-ln -sf ../bin/busybox "$INITRAMFS_ROOT/sbin/init"
+run_privileged ln -sf ../bin/busybox "$INITRAMFS_ROOT/sbin/init"
 
-ln -sf ../bin/busybox "$INITRAMFS_ROOT/sbin/switch_root"
+run_privileged ln -sf ../bin/busybox "$INITRAMFS_ROOT/sbin/switch_root"
 
 # Módulos do kernel: squashfs, overlay, loop
 
