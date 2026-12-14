@@ -2296,8 +2296,9 @@ build_libhubbub() {
 
     cd "$LIBHUBBUB_SRC"
 
-    # Adicionar caminho do libparserutils ao CFLAGS do Makefile do libhubbub
-    sed -i "s|^CFLAGS :=|CFLAGS := -I$LIBPARSERUTILS_PREFIX/include |" Makefile
+    # Adicionar caminho do libparserutils ao CFLAGS do Makefile do libhubbub,
+    # após a inclusão do Makefile.top do netsurf-buildsystem
+    sed -i "s|^include \$(NSSHARED)/makefiles/Makefile.top|include \$(NSSHARED)/makefiles/Makefile.top\nCFLAGS += -I$LIBPARSERUTILS_PREFIX/include|" Makefile
 
     msg_info "Compilando libhubbub..." "Compiling libhubbub..."
 
