@@ -2502,9 +2502,9 @@ build_libparserutils() {
 
     make install
 
-    if [[ ! -f "$LIBPARSERUTILS_PREFIX/lib/libparserutils.so" && ! -f "$LIBPARSERUTILS_PREFIX/lib/libparserutils.a" ]]; then
+    if [[ ! -d "$LIBPARSERUTILS_PREFIX/lib" ]]; then
 
-        msg_error "libparserutils não foi compilado." "libparserutils was not compiled."
+        msg_error "libparserutils não foi instalado." "libparserutils was not installed."
 
         exit 1
 
@@ -2560,9 +2560,9 @@ build_libwapcaplet() {
 
     make install
 
-    if [[ ! -f "$LIBCAPLET_PREFIX/lib/libwapcaplet.so" && ! -f "$LIBCAPLET_PREFIX/lib/libwapcaplet.a" ]]; then
+    if [[ ! -d "$LIBCAPLET_PREFIX/lib" ]]; then
 
-        msg_error "libwapcaplet não foi compilado." "libwapcaplet was not compiled."
+        msg_error "libwapcaplet não foi instalado." "libwapcaplet was not installed."
 
         exit 1
 
@@ -2624,9 +2624,9 @@ build_libcss() {
 
     make install
 
-    if [[ ! -f "$LIBCSS_PREFIX/lib/libcss.so" && ! -f "$LIBCSS_PREFIX/lib/libcss.a" ]]; then
+    if [[ ! -d "$LIBCSS_PREFIX/lib" ]]; then
 
-        msg_error "libcss não foi compilado." "libcss was not compiled."
+        msg_error "libcss não foi instalado." "libcss was not installed."
 
         exit 1
 
