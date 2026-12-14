@@ -1779,7 +1779,7 @@ install_wifi_firmware() {
 
     # Firmware de placas comuns (cópia do host ou de linux-firmware)
 
-    local firmware_src="/lib/firmware"
+    local firmware_src="$(readlink -f /lib/firmware 2>/dev/null || echo "/lib/firmware")"
 
     local fw_files=(
         "ath9k_htc.fw"
@@ -2868,6 +2868,8 @@ for tool in openrc-init openrc-run; do
 
 done
 
+unset source_path
+
 msg_info "Arquivos do OpenRC copiados para a rootfs." "OpenRC files copied to rootfs."
 
 msg_info "O /init atual permanece como fallback." "The current /init remains as fallback."
@@ -3491,10 +3493,12 @@ install_xorg_runtime() {
 
     run_privileged chmod 4755 "$ROOTFS/usr/bin/Xorg"
 
-    # Carregador dinâmico da glibc
+    # Carregador dinâmico da glibc (detectado dinamicamente)
+
+    LD_SO="$(readlink -f /lib64/ld-linux-x86-64.so.2 2>/dev/null || echo "/lib64/ld-linux-x86-64.so.2")"
 
     run_privileged install -D -o root -g root -m 0755 \
-        /lib64/ld-linux-x86-64.so.2 \
+        "$LD_SO" \
         "$ROOTFS/lib64/ld-linux-x86-64.so.2"
 
     # Módulos do servidor
