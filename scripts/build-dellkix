@@ -2355,6 +2355,10 @@ build_libdom() {
 
     cd "$LIBCOM_SRC"
 
+    # Adicionar caminho do libhubbub e libwapcaplet ao CFLAGS do Makefile do libdom,
+    # usando 'override' para não ser sobrescrito pelo Makefile.top
+    sed -i '$a override CFLAGS += -I/opt/netsurf/include' Makefile
+
     msg_info "Compilando libdom..." "Compiling libdom..."
 
     export PKG_CONFIG_PATH="$GUI_PREFIX/lib/pkgconfig:$NETSURF_BUILD_SYSTEM_PREFIX/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
@@ -2410,6 +2414,10 @@ build_netsurf() {
         -C "$NETSURF_SRC"
 
     cd "$NETSURF_SRC"
+
+    # Adicionar caminho dos headers do netsurf-buildsystem ao CFLAGS do netsurf,
+    # usando 'override' para não ser sobrescrito pelo Makefile.top
+    sed -i '$a override CFLAGS += -I/opt/netsurf/include' Makefile
 
     msg_info "Compilando netsurf..." "Compiling netsurf..."
 
@@ -2753,6 +2761,10 @@ build_libcss() {
     sed -i 's/calloc(sizeof(struct css_node_data), 1)/calloc(1, sizeof(struct css_node_data))/' src/select/select.c
     sed -i 's/calloc(sizeof(css_select_ctx), 1)/calloc(1, sizeof(css_select_ctx))/' src/select/select.c
     sed -i 's/calloc(sizeof(css_bloom), CSS_BLOOM_SIZE)/calloc(CSS_BLOOM_SIZE, sizeof(css_bloom))/' src/select/select.c
+
+    # Adicionar caminho dos headers do netsurf-buildsystem ao CFLAGS do libcss,
+    # usando 'override' para não ser sobrescrito pelo Makefile.top
+    sed -i '$a override CFLAGS += -I/opt/netsurf/include' Makefile
 
     msg_info "Compilando libcss..." "Compiling libcss..."
 
