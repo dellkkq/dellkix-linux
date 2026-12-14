@@ -2594,6 +2594,13 @@ build_libcss() {
 
     cd "$LIBCSS_SRC"
 
+    # Corrigir chamadas calloc transposed no libcss 0.9.2
+    # calloc(sizeof(tipo), 1) deve ser calloc(1, sizeof(tipo))
+    sed -i 's/calloc(sizeof(css_computed_style), 1)/calloc(1, sizeof(css_computed_style))/' src/select/computed.c
+    sed -i 's/calloc(sizeof(struct css_node_data), 1)/calloc(1, sizeof(struct css_node_data))/' src/select/select.c
+    sed -i 's/calloc(sizeof(css_select_ctx), 1)/calloc(1, sizeof(css_select_ctx))/' src/select/select.c
+    sed -i 's/calloc(sizeof(css_bloom), CSS_BLOOM_SIZE)/calloc(CSS_BLOOM_SIZE, sizeof(css_bloom))/' src/select/select.c
+
     msg_info "Compilando libcss..." "Compiling libcss..."
 
     export PKG_CONFIG_PATH="$GUI_PREFIX/lib/pkgconfig:$NETSURF_BUILD_SYSTEM_PREFIX/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
