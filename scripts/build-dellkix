@@ -420,7 +420,25 @@ LIBCAPLET_SHA256="SKIP"
 
 LIBCAPLET_SRC="$PROJECT_DIR/build/gui/src/libwapcaplet"
 
-LIBCAPLET_PREFIX="$GUI_PREFIX"
+LIBCAPLET_PREFIX="$NETSURF_BUILD_SYSTEM_PREFIX"
+
+# ------------------------------------------------------------
+
+# Biblioteca DOM do Netsurf (pré-requisito do netsurf)
+
+# ------------------------------------------------------------
+
+LIBCOM_VERSION="0.4.2"
+
+LIBCOM_ARCHIVE="libdom-${LIBCOM_VERSION}-src.tar.gz"
+
+LIBCOM_URL="https://download.netsurf-browser.org/libs/releases/${LIBCOM_ARCHIVE}"
+
+LIBCOM_SHA256="SKIP"
+
+LIBCOM_SRC="$PROJECT_DIR/build/gui/src/libdom"
+
+LIBCOM_PREFIX="$NETSURF_BUILD_SYSTEM_PREFIX"
 
 # ------------------------------------------------------------
 
@@ -2224,6 +2242,60 @@ build_xclock() {
 
 # ------------------------------------------------------------
 
+# Build: libdom (pré-requisito do netsurf)
+
+# ------------------------------------------------------------
+
+build_libdom() {
+
+    msg_info "Baixando libdom $LIBCOM_VERSION..." "Downloading libdom $LIBCOM_VERSION..."
+
+    mkdir -p "$(dirname "$LIBCOM_SRC")"
+
+    if [[ ! -f "$SOURCES/$LIBCOM_ARCHIVE" ]]; then
+
+        curl -fL --retry 3 "$LIBCOM_URL"             -o "$SOURCES/$LIBCOM_ARCHIVE"
+
+    fi
+
+    if [[ "$LIBCOM_SHA256" != "SKIP" ]]; then
+
+        printf '%s  %s
+' "$LIBCOM_SHA256" "$SOURCES/$LIBCOM_ARCHIVE" |
+            sha256sum --check -
+
+    fi
+
+    rm -rf "$LIBCOM_SRC"
+
+    mkdir -p "$LIBCOM_SRC"
+
+    tar -xzf "$SOURCES/$LIBCOM_ARCHIVE"         --strip-components=1         -C "$LIBCOM_SRC"
+
+    cd "$LIBCOM_SRC"
+
+    msg_info "Compilando libdom..." "Compiling libdom..."
+
+    export PKG_CONFIG_PATH="$GUI_PREFIX/lib/pkgconfig:$NETSURF_BUILD_SYSTEM_PREFIX/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+
+    export NETSURF_BUILD_SYSTEM="$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem"
+
+    make -j"$BUILD_JOBS"         PREFIX="$LIBCOM_PREFIX"         NSSHARED="$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem"         CFLAGS="-I$GUI_PREFIX/include -I$LIBCOM_SRC/include"         LDFLAGS="-L$GUI_PREFIX/lib"
+
+    make install
+
+    if [[ ! -f "$LIBCOM_PREFIX/lib/libdom.so" && ! -f "$LIBCOM_PREFIX/lib/libdom.a" ]]; then
+
+        msg_info "libdom instalado." "libdom installed."
+
+    fi
+
+    msg_info "libdom compilado com sucesso." "libdom compiled successfully."
+
+}
+
+# ------------------------------------------------------------
+
 # Build: netsurf (navegador web leve X11)
 
 # ------------------------------------------------------------
@@ -2704,6 +2776,8 @@ build_libwapcaplet
 build_libcss
 
 build_fontconfig
+
+build_libdom
 
 build_netsurf
 
