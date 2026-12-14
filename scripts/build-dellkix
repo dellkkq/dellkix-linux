@@ -315,6 +315,36 @@ LEAFPAD_PREFIX="$GUI_PREFIX"
 
 # ------------------------------------------------------------
 
+# Dependências de rede e fontes (Fase 3 - v0.5)
+
+# ------------------------------------------------------------
+
+LIBCSS_VERSION="0.9.2"
+
+LIBCSS_ARCHIVE="libcss-${LIBCSS_VERSION}-src.tar.gz"
+
+LIBCSS_URL="https://download.netsurf-browser.org/libs/releases/libcss-${LIBCSS_VERSION}-src.tar.gz"
+
+LIBCSS_SHA256="SKIP"
+
+LIBCSS_SRC="$PROJECT_DIR/build/gui/src/libcss"
+
+LIBCSS_PREFIX="$GUI_PREFIX"
+
+FONTCONFIG_VERSION="2.15.0"
+
+FONTCONFIG_ARCHIVE="fontconfig-${FONTCONFIG_VERSION}.tar.gz"
+
+FONTCONFIG_URL="https://www.freedesktop.org/software/fontconfig/release/${FONTCONFIG_ARCHIVE}"
+
+FONTCONFIG_SHA256="SKIP"
+
+FONTCONFIG_SRC="$PROJECT_DIR/build/gui/src/fontconfig"
+
+FONTCONFIG_PREFIX="$GUI_PREFIX"
+
+# ------------------------------------------------------------
+
 # Variáveis do Dellkix
 
 # ------------------------------------------------------------
@@ -2288,11 +2318,149 @@ build_leafpad() {
 
 # ------------------------------------------------------------
 
+# Build: libcss (dependência do netsurf)
+
+# ------------------------------------------------------------
+
+build_libcss() {
+
+    msg_info "Baixando libcss $LIBCSS_VERSION..." "Downloading libcss $LIBCSS_VERSION..."
+
+    mkdir -p "$(dirname "$LIBCSS_SRC")"
+
+    if [[ ! -f "$SOURCES/$LIBCSS_ARCHIVE" ]]; then
+
+        curl -fL --retry 3 "$LIBCSS_URL" \
+
+            -o "$SOURCES/$LIBCSS_ARCHIVE"
+
+    fi
+
+    if [[ "$LIBCSS_SHA256" != "SKIP" ]]; then
+
+        printf '%s  %s\n' "$LIBCSS_SHA256" "$SOURCES/$LIBCSS_ARCHIVE" |
+
+            sha256sum --check -
+
+    fi
+
+    rm -rf "$LIBCSS_SRC"
+
+    mkdir -p "$LIBCSS_SRC"
+
+    tar -xzf "$SOURCES/$LIBCSS_ARCHIVE" \
+
+        --strip-components=1 \
+
+        -C "$LIBCSS_SRC"
+
+    cd "$LIBCSS_SRC"
+
+    msg_info "Compilando libcss..." "Compiling libcss..."
+
+    make -j"$BUILD_JOBS" \
+
+        PREFIX="$LIBCSS_PREFIX" \
+
+        CFLAGS="-I$GUI_PREFIX/include" \
+
+        LDFLAGS="-L$GUI_PREFIX/lib"
+
+    make install
+
+    if [[ ! -f "$LIBCSS_PREFIX/lib/libcss.so" && ! -f "$LIBCSS_PREFIX/lib/libcss.a" ]]; then
+
+        msg_error "libcss não foi compilado." "libcss was not compiled."
+
+        exit 1
+
+    fi
+
+    msg_info "libcss compilado com sucesso." "libcss compiled successfully."
+
+}
+
+# ------------------------------------------------------------
+
+# Build: fontconfig
+
+# ------------------------------------------------------------
+
+build_fontconfig() {
+
+    msg_info "Baixando fontconfig $FONTCONFIG_VERSION..." "Downloading fontconfig $FONTCONFIG_VERSION..."
+
+    mkdir -p "$(dirname "$FONTCONFIG_SRC")"
+
+    if [[ ! -f "$SOURCES/$FONTCONFIG_ARCHIVE" ]]; then
+
+        curl -fL --retry 3 "$FONTCONFIG_URL" \
+
+            -o "$SOURCES/$FONTCONFIG_ARCHIVE"
+
+    fi
+
+    if [[ "$FONTCONFIG_SHA256" != "SKIP" ]]; then
+
+        printf '%s  %s\n' "$FONTCONFIG_SHA256" "$SOURCES/$FONTCONFIG_ARCHIVE" |
+
+            sha256sum --check -
+
+    fi
+
+    rm -rf "$FONTCONFIG_SRC"
+
+    mkdir -p "$FONTCONFIG_SRC"
+
+    tar -xzf "$SOURCES/$FONTCONFIG_ARCHIVE" \
+
+        --strip-components=1 \
+
+        -C "$FONTCONFIG_SRC"
+
+    cd "$FONTCONFIG_SRC"
+
+    msg_info "Configurando fontconfig..." "Configuring fontconfig..."
+
+    ./configure \
+
+        --prefix="$FONTCONFIG_PREFIX" \
+
+        --disable-docs \
+
+        CFLAGS="-I$GUI_PREFIX/include" \
+
+        LDFLAGS="-L$GUI_PREFIX/lib"
+
+    msg_info "Compilando fontconfig..." "Compiling fontconfig..."
+
+    make -j"$BUILD_JOBS"
+
+    make install
+
+    if [[ ! -x "$FONTCONFIG_PREFIX/bin/fc-cache" ]]; then
+
+        msg_error "fontconfig não foi compilado." "fontconfig was not compiled."
+
+        exit 1
+
+    fi
+
+    msg_info "fontconfig compilado com sucesso." "fontconfig compiled successfully."
+
+}
+
+# ------------------------------------------------------------
+
 build_xterm
 
 build_xcalc
 
 build_xclock
+
+build_libcss
+
+build_fontconfig
 
 build_netsurf
 
