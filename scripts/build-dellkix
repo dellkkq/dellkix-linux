@@ -63,7 +63,7 @@ if [[ -z "${DELLKIX_LANG:-}" ]]; then
     echo "[1] Português"
     echo "[2] English"
     echo
-    read -r -p "$(msg "Idioma: [1/2] " "Language: [1/2] ")" lang_choice
+    read -r -p "$(msg "Idioma: [1/2] " "Language: [1/2] ")" lang_choice 2>/dev/null || lang_choice="2"
 
     case "$lang_choice" in
         1)
@@ -100,7 +100,7 @@ if [[ -z "${DELLKIX_AUTH_METHOD:-}" ]]; then
     echo "[1] sudo (terminal)"
     echo "[2] pkexec (graphical)"
     echo
-    read -r -p "$(msg "Método: [1/2] " "Method: [1/2] ")" auth_choice
+    read -r -p "$(msg "Método: [1/2] " "Method: [1/2] ")" auth_choice 2>/dev/null || auth_choice="1"
 
     case "$auth_choice" in
         1)
@@ -4489,7 +4489,7 @@ ln -sf ../bin/busybox "$INITRAMFS_ROOT/sbin/switch_root"
 
 if grep -qx 'CONFIG_MODULES=y' "$KERNEL_SRC_DIR/.config" 2>/dev/null; then
 
-    KERNEL_RELEASE="$(make -s -C "$KERNEL_SRC_DIR" kernelrelease 2>/dev/null || uname -r)"
+    KERNEL_RELEASE="$(make -s -C "$KERNEL_SRC_DIR" kernelrelease 2>/dev/null)" || { msg_error "Não foi possível determinar KERNEL_RELEASE do kernel." "Could not determine KERNEL_RELEASE from kernel."; exit 1; }
 
     MODULES_DIR="$ROOTFS/lib/modules/$KERNEL_RELEASE"
 
@@ -4661,7 +4661,7 @@ if [[ "${DELLKIX_GENERATE_ISO:-}" == "1" ]]; then
 
 else
 
-    read -r -p "$(msg "Deseja gerar a ISO agora? [s/N] " "Generate ISO now? [y/N] ")" resposta
+    read -r -p "$(msg "Deseja gerar a ISO agora? [s/N] " "Generate ISO now? [y/N] ")" resposta 2>/dev/null || resposta="N"
 
 fi
 
