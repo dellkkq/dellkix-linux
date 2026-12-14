@@ -2640,7 +2640,6 @@ build_fontconfig() {
     if [[ ! -f "$SOURCES/$FONTCONFIG_ARCHIVE" ]]; then
 
         curl -fL --retry 3 "$FONTCONFIG_URL" \
-
             -o "$SOURCES/$FONTCONFIG_ARCHIVE"
 
     fi
