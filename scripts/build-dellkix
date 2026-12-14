@@ -1598,6 +1598,8 @@ build_wpa_supplicant() {
 
     done
 
+    cp .config wpa_supplicant/.config
+
     make -C wpa_supplicant -j"$BUILD_JOBS" \
         BINDIR=/usr/sbin \
         LIBDIR=/usr/lib
