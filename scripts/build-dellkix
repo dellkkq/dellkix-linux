@@ -2492,6 +2492,8 @@ build_libparserutils() {
 
     msg_info "Compilando libparserutils..." "Compiling libparserutils..."
 
+    export NETSURF_BUILD_SYSTEM="$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem"
+
     make -j"$BUILD_JOBS" \
         PREFIX="$LIBPARSERUTILS_PREFIX" \
         CFLAGS="-I$GUI_PREFIX/include" \
@@ -2546,6 +2548,8 @@ build_libwapcaplet() {
     cd "$LIBCAPLET_SRC"
 
     msg_info "Compilando libwapcaplet..." "Compiling libwapcaplet..."
+
+    export NETSURF_BUILD_SYSTEM="$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem"
 
     make -j"$BUILD_JOBS" \
         PREFIX="$LIBCAPLET_PREFIX" \
@@ -2603,6 +2607,9 @@ build_libcss() {
     msg_info "Compilando libcss..." "Compiling libcss..."
 
     export PKG_CONFIG_PATH="$GUI_PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH"
+
+    export NETSURF_BUILD_SYSTEM="$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem"
+
     make -j"$BUILD_JOBS" \
 
         PREFIX="$LIBCSS_PREFIX" \
