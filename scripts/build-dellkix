@@ -2297,8 +2297,8 @@ build_libhubbub() {
     cd "$LIBHUBBUB_SRC"
 
     # Adicionar caminho do libparserutils ao CFLAGS do Makefile do libhubbub,
-    # após a inclusão do Makefile.top do netsurf-buildsystem
-    sed -i '$a CFLAGS += -I/opt/netsurf/include' Makefile
+    # usando 'override' para não ser sobrescrito pelo Makefile.top
+    sed -i '$a override CFLAGS += -I/opt/netsurf/include' Makefile
 
     msg_info "Compilando libhubbub..." "Compiling libhubbub..."
 
@@ -2309,18 +2309,6 @@ build_libhubbub() {
     make -j"$BUILD_JOBS" \
         PREFIX="$LIBHUBBUB_PREFIX" \
         NSSHARED="$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem" \
-        CFLAGS="-I$GUI_PREFIX/include -I$LIBHUBBUB_SRC/include -I/opt/netsurf/include" \
-        LDFLAGS="-L$GUI_PREFIX/lib"
-
-    export PKG_CONFIG_PATH="$GUI_PREFIX/lib/pkgconfig:$NETSURF_BUILD_SYSTEM_PREFIX/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
-
-    export NETSURF_BUILD_SYSTEM="$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem"
-
-    make -j"$BUILD_JOBS" \
-        PREFIX="$LIBHUBBUB_PREFIX" \
-        NSSHARED="$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem" \
-        CPPFLAGS="-I$GUI_PREFIX/include -I$LIBHUBBUB_SRC/include -I$LIBPARSERUTILS_PREFIX/include" \
-        CFLAGS="-I$GUI_PREFIX/include -I$LIBHUBBUB_SRC/include -I$LIBPARSERUTILS_PREFIX/include" \
         LDFLAGS="-L$GUI_PREFIX/lib"
 
     make install
