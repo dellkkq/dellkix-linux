@@ -345,6 +345,24 @@ FONTCONFIG_PREFIX="$GUI_PREFIX"
 
 # ------------------------------------------------------------
 
+# Build system do Netsurf (pré-requisito do libcss)
+
+# ------------------------------------------------------------
+
+NETSURF_BUILD_SYSTEM_VERSION="1.10"
+
+NETSURF_BUILD_SYSTEM_ARCHIVE="buildsystem-${NETSURF_BUILD_SYSTEM_VERSION}.tar.gz"
+
+NETSURF_BUILD_SYSTEM_URL="https://download.netsurf-browser.org/libs/releases/${NETSURF_BUILD_SYSTEM_ARCHIVE}"
+
+NETSURF_BUILD_SYSTEM_SHA256="SKIP"
+
+NETSURF_BUILD_SYSTEM_SRC="$PROJECT_DIR/build/gui/src/netsurf-buildsystem"
+
+NETSURF_BUILD_SYSTEM_PREFIX="/opt/netsurf"
+
+# ------------------------------------------------------------
+
 # Variáveis do Dellkix
 
 # ------------------------------------------------------------
@@ -2318,6 +2336,59 @@ build_leafpad() {
 
 # ------------------------------------------------------------
 
+# Build: netsurf-buildsystem (pré-requisito do libcss)
+
+# ------------------------------------------------------------
+
+build_netsurf_buildsystem() {
+
+    msg_info "Baixando netsurf-buildsystem $NETSURF_BUILD_SYSTEM_VERSION..." "Downloading netsurf-buildsystem $NETSURF_BUILD_SYSTEM_VERSION..."
+
+    mkdir -p "$(dirname "$NETSURF_BUILD_SYSTEM_SRC")"
+
+    if [[ ! -f "$SOURCES/$NETSURF_BUILD_SYSTEM_ARCHIVE" ]]; then
+
+        curl -fL --retry 3 "$NETSURF_BUILD_SYSTEM_URL" \
+            -o "$SOURCES/$NETSURF_BUILD_SYSTEM_ARCHIVE"
+
+    fi
+
+    if [[ "$NETSURF_BUILD_SYSTEM_SHA256" != "SKIP" ]]; then
+
+        printf '%s  %s\n' "$NETSURF_BUILD_SYSTEM_SHA256" "$SOURCES/$NETSURF_BUILD_SYSTEM_ARCHIVE" |
+
+            sha256sum --check -
+
+    fi
+
+    rm -rf "$NETSURF_BUILD_SYSTEM_SRC"
+
+    mkdir -p "$NETSURF_BUILD_SYSTEM_SRC"
+
+    tar -xzf "$SOURCES/$NETSURF_BUILD_SYSTEM_ARCHIVE" \
+
+        --strip-components=1 \
+
+        -C "$NETSURF_BUILD_SYSTEM_SRC"
+
+    cd "$NETSURF_BUILD_SYSTEM_SRC"
+
+    msg_info "Instalando netsurf-buildsystem..." "Installing netsurf-buildsystem..."
+
+    make install PREFIX="$NETSURF_BUILD_SYSTEM_PREFIX"
+
+    if [[ ! -d "$NETSURF_BUILD_SYSTEM_PREFIX/share/netsurf-buildsystem/makefiles" ]]; then
+
+        msg_error "netsurf-buildsystem não foi instalado." "netsurf-buildsystem was not installed."
+
+        exit 1
+
+    fi
+
+    msg_info "netsurf-buildsystem instalado com sucesso." "netsurf-buildsystem installed successfully."
+
+}
+
 # Build: libcss (dependência do netsurf)
 
 # ------------------------------------------------------------
@@ -2453,6 +2524,8 @@ build_xterm
 build_xcalc
 
 build_xclock
+
+build_netsurf_buildsystem
 
 build_libcss
 
