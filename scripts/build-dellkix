@@ -2331,7 +2331,6 @@ build_libcss() {
     if [[ ! -f "$SOURCES/$LIBCSS_ARCHIVE" ]]; then
 
         curl -fL --retry 3 "$LIBCSS_URL" \
-
             -o "$SOURCES/$LIBCSS_ARCHIVE"
 
     fi
@@ -2339,7 +2338,6 @@ build_libcss() {
     if [[ "$LIBCSS_SHA256" != "SKIP" ]]; then
 
         printf '%s  %s\n' "$LIBCSS_SHA256" "$SOURCES/$LIBCSS_ARCHIVE" |
-
             sha256sum --check -
 
     fi
@@ -2349,9 +2347,7 @@ build_libcss() {
     mkdir -p "$LIBCSS_SRC"
 
     tar -xzf "$SOURCES/$LIBCSS_ARCHIVE" \
-
         --strip-components=1 \
-
         -C "$LIBCSS_SRC"
 
     cd "$LIBCSS_SRC"
