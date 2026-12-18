@@ -67,7 +67,7 @@ This document describes the security posture of Dellkix GNU/Linux as built by th
 
 | Feature | Status |
 |---|---|
-| Initramfs | Read-only CPIO (newc) + gzip; no persistence |
+| Initramfs | Minimal CPIO (newc) + gzip with SquashFS + overlayFS rootfs; no persistence |
 | Rootfs permissions | No world-writable files; `/tmp` sticky bit (1777); `operator` home 700 |
 | setuid binaries | Only `doas` and `Xorg` (validated at build) |
 | GRUB | No password; boot entries editable at console |

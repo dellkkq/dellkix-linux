@@ -18,7 +18,7 @@ cd /path/to/dellkix-linux
 ./build-dellkix
 ```
 
-The script must not be started as root. It uses `sudo` for operations that need to preserve ownership and file modes inside `rootfs`. The host must have the tools validated at the start of the script, including compiler, `make`, `git`, `curl`, `cpio`, `gzip`, `depmod`, `udevadm`, `systemd-udevd`, `grub-mkrescue`, plus Meson/Ninja for graphical components.
+The script must not be started as root. It uses `run_privileged()` (sudo or pkexec via `DELLKIX_AUTH_METHOD`) for operations that need to preserve ownership and file modes inside `rootfs`. The host must have the tools validated at the start of the script, including compiler, `make`, `git`, `curl`, `cpio`, `gzip`, `depmod`, `udevadm`, `systemd-udevd`, `grub-mkrescue`, plus Meson/Ninja for graphical components.
 
 ### Build Modes
 

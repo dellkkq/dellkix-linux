@@ -16,24 +16,47 @@ Dellkix integrates a curated set of upstream components into a bootable live ISO
 | **Xorg Server** | 21.1.25 | Dynamic | GPU/KMS (modesetting driver) |
 | **xf86-input-libinput** | pinned | Dynamic | Input device handling |
 | **JWM** | pinned | Dynamic | Lightweight window manager |
-| **Fontconfig** | host | Dynamic | Font configuration |
+| **Fontconfig** | 2.15.0 | Build from source | Font configuration library |
 | **Liberation Fonts** | host | Data | Font files |
 | **systemd-udevd** | host | Dynamic | Device management |
 | **xterm** | 387 | Static | Terminal emulator (X11 app) |
 | **xcalc** | 1.0.6 | Static | Calculator (X11 app) |
 | **xclock** | 1.1.1 | Static | Clock (X11 app) |
+| **netsurf** | 3.11 | Static | Lightweight web browser (X11 app, GTK+ 3 front-end) |
+| **pcmanfm** | pinned | Dynamic | File manager (X11 app) |
+| **leafpad** | pinned | Dynamic | Text editor (X11 app) |
 
-### Graphical Applications Suite
+### Netsurf web stack (built from source)
 
-The live session includes a minimal set of X11-native applications:
+| Component | Version | Type | Notes |
+|-----------|---------|------|-------|
+| **netsurf-buildsystem** | 1.10 | Build from source | Netsurf build system tooling |
+| **libparserutils** | 0.2.5 | Build from source | Parser utilities |
+| **libwapcaplet** | 0.4.3 | Build from source | String internment |
+| **libcss** | 0.9.2 | Build from source | CSS parsing/selection |
+| **libdom** | 0.4.2 | Build from source | DOM implementation |
+| **libhubbub** | 0.3.8 | Build from source | HTML5 parser |
+| **libnsutils** | 0.1.0 | Build from source | NetSurf utilities |
+| **nsgenbind** | 0.9 | Build from source | JS binding generator |
+| **GTK+ 3** | host | System lib | GUI toolkit for Netsurf front-end |
+| **librsvg** | host | System lib | SVG rendering |
 
-- **xterm** — terminal emulator for command-line access inside the graphical session
-- **xcalc** — desktop calculator
-- **xclock** — analog/digital clock
+### SquashFS + overlayFS
 
-These apps are statically compiled against X11 libraries and installed with their `.desktop` files in `/usr/share/applications/` for integration with the JWM root menu and system trays.
+The v0.4 CPIO+gzip initramfs was replaced by a SquashFS read-only image with a writable overlayFS layer:
 
-The build system (`build-dellkix`) compiles static components, assembles a rootfs, generates an initramfs, and produces a hybrid ISO (BIOS + UEFI) via GRUB.
+- `squashfs.img` — compressed SquashFS image of the full rootfs
+- Minimal initramfs with mount tools (mount, switch_root, squashfs/overlay/tmpfs modules)
+- OverlayFS combines SquashFS (read-only) + tmpfs (writable upper layer)
+- `switch_root` to the overlay, then OpenRC starts as PID 1
+- No persistence by default (ephemeral live session); optionally save upper layer to USB for persistence
+
+### Network layer
+
+- **wireless-regdb 2026.09.03** — Wi-Fi regulatory database
+- **wpa_supplicant 2.12** — Wi-Fi/WPA client (OpenSSL 3.x compatible)
+- **iw 6.17** — Wi-Fi configuration tool
+- OpenRC Wi-Fi service configured in rootfs
 
 ---
 
@@ -99,7 +122,7 @@ See [SECURITY.md](SECURITY.md) for the threat model and hardening status.
 | **Host OS** | Arch Linux (recommended) |
 | **Tools** | curl, git, make, gcc, meson, ninja, lddtree, cpio, gzip, grub-mkrescue |
 
-The build uses `sudo` for rootfs operations and may take several minutes depending on the hardware.
+The build uses `run_privileged()` (sudo or pkexec via `DELLKIX_AUTH_METHOD`) for rootfs operations and may take several minutes depending on the hardware.
 
 ---
 
@@ -205,7 +228,7 @@ The builder refuses to proceed if `.config` is newer than `bzImage`.
 By default, the builder looks for the kernel in `./kernel/`. To use a different location, set the `KERNEL_SRC_DIR` environment variable:
 
 ```bash
-KERNEL_SRC_DIR=/caminho/para/linux-6.18.x ./scripts/build-dellkix
+KERNEL_SRC_DIR=/path/to/linux-6.18.x ./scripts/build-dellkix
 ```
 
 If `KERNEL_SRC_DIR` does not exist, the builder falls back to the project root (legacy layout).
