@@ -75,6 +75,19 @@ CMakeUserPresets.json
 *.orig
 *.rej
 
+# BusyBox config - apenas mudança de timestamp, não versionar
+busybox.config
+
 # Local analysis docs (not for GitHub)
 ANALISE-*.md
 PLANO-ACAO-*.md
+
+# Agent local knowledge base (not for version control)
+.agent/
+.checked-atomic-arch-fallback.h
+.checked-atomic-arch-fallback.h
+.checked-atomic-arch-fallback.h
+.checked-atomic-instrumented.h
+.checked-atomic-instrumented.h
+.checked-atomic-long.h
+.checked-atomic-long.h
